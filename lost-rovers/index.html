@@ -15,13 +15,14 @@ body{--accent:var(--sky);--on-accent:var(--on-sky);--g:4px}
 .num{font-weight:800;font-size:calc(var(--s)*.5);border-radius:var(--r-cell);transition:background .3s}
 .num.ok{background:var(--mint);color:var(--on-mint)}
 .num.over{box-shadow:inset 0 0 0 3px var(--nudge)}
+/* a 0 can be tapped to cross out its whole row or column */
+.num.zero{cursor:pointer;box-shadow:inset 0 0 0 2px var(--line)}
+.num.zero.ok{box-shadow:none}
 .cell{background:var(--raised);border-radius:var(--r-cell);cursor:pointer;touch-action:none;
   font-size:calc(var(--s)*.4);font-weight:800;color:var(--text-soft);transition:background .2s}
-/* parking space: the ring of boxes around a rover that no other rover may use */
-.cell.zone{background:transparent;outline:2px dashed var(--line);outline-offset:-5px;cursor:default}
 .cell.pv-ok{box-shadow:inset 0 0 0 3px var(--mint)}
 .cell.pv-bad{box-shadow:inset 0 0 0 3px var(--nudge)}
-/* a rover is one vehicle drawing over a soft blue pad that shows exactly which boxes it covers;
+/* a craft draws over a soft blue pad that shows exactly which boxes it covers;
    the invisible .seg boxes on top only tell us which box a finger grabbed */
 .rv{position:absolute;display:flex;gap:var(--g);background:rgba(143,195,230,.3);border-radius:calc(var(--s)*.3);touch-action:none;cursor:grab;
   transition:left .15s,top .15s}
@@ -29,10 +30,12 @@ body{--accent:var(--sky);--on-accent:var(--on-sky);--g:4px}
 .rv .seg{width:var(--s);height:var(--s);position:relative;z-index:1}
 .rv svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
 .rv.lock{box-shadow:inset 0 0 0 3px var(--given);cursor:default}
+/* two crafts touching: shown only after the child parks them, like a row with too many */
+.rv.touch{box-shadow:inset 0 0 0 3px var(--nudge)}
 #tray{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;align-items:center;flex:1;--s:36px}
 #tray .rv{position:relative;cursor:pointer}
-#tray .rv.v{--s:22px}   /* a rover turned in the tray stands upright, smaller so the tray stays short */
-#tray .rv.v.l4{--s:17px}
+#tray .rv.v{--s:22px}   /* a long craft turned in the tray stands upright, smaller so the tray stays short */
+#tray .rv.v.l3{--s:17px}
 #hint{flex:none}
 .ghost{position:fixed!important;pointer-events:none;z-index:20;opacity:.85;transition:none}
 :root.dim .rv{filter:brightness(.9)}
@@ -52,50 +55,52 @@ body{--accent:var(--sky);--on-accent:var(--on-sky);--g:4px}
   </div>
 </main>
 <script>
-// n grid size, f craft lengths (1 rover, 2 rocket, 3 satellite, 4 big rocket), r whole craft shown at the start,
-// t [lowest, highest] thinking tier a puzzle on this level may need (see lrPropagate). Thinking gets harder as the
-// levels go up, never too early: levels 1-4 use simple lines only; 5-6 may need testing an idea; 7-8 always do.
-const L=[{n:3,f:[1,1],r:1,t:[1,2]},{n:4,f:[1,1,1],r:1,t:[1,2]},{n:4,f:[2,1,1],r:1,t:[1,2]},{n:5,f:[2,2,1],r:1,t:[1,2]},
- {n:5,f:[3,2,1],r:0,t:[1,3]},{n:6,f:[3,2,2,1],r:0,t:[1,3]},{n:6,f:[4,2,1,1],r:0,t:[3,3]},{n:6,f:[4,3,2,1],r:0,t:[3,3]}];
-const NAME={1:'rover',2:'rocket',3:'satellite',4:'big rocket'},COLS='ABCDEF',GID='rovers',G4=4;
+// n grid size, f craft lengths in boxes, r crafts shown at the start, t [lowest, highest] thinking tier a puzzle on
+// this level may need (see lrPropagate). Levels 1-4 use only one-box crafts (rover, rocket, satellite, shuttle);
+// from level 5 longer crafts join in (a 2-box big rocket, a 3-box space station). Crafts never touch, not even at
+// the corners. Thinking gets harder as the levels go up, never too early: levels 1-6 need only simple line rules,
+// level 7 may need testing an idea, levels 8-10 always do.
+const L=[{n:3,f:[1],r:0,t:[1,2]},{n:3,f:[1,1],r:0,t:[1,2]},{n:4,f:[1,1],r:0,t:[1,2]},{n:4,f:[1,1,1],r:0,t:[1,2]},
+ {n:5,f:[2,1,1],r:0,t:[1,2]},{n:5,f:[2,2,1],r:0,t:[1,2]},{n:6,f:[3,2,1,1],r:0,t:[1,3]},{n:6,f:[3,2,2,1],r:0,t:[3,3]},
+ {n:7,f:[3,2,2,1,1],r:0,t:[3,3]},{n:7,f:[3,3,2,2,1],r:0,t:[3,3]}];
+// one-box crafts only look different; any of them can go in any one-box spot
+const KINDS=['rover','rocket','satellite','shuttle'],LONG={2:'big rocket',3:'space station'};
+const COLS='ABCDEFG',GID='rovers',G4=4;
+const nameOf=it=>it.len==1?it.kind:LONG[it.len];
 Lab.setupGame({id:GID,
-  demo:'rovers',caption:'Drag rovers in. Tap to cross out.',
-  art:()=>vehicle(2,44,'h').replace('<svg ','<svg style="width:100%;height:100%;overflow:visible" '),
+  demo:'rovers',caption:'Drag crafts in. Tap a 0 to cross out its line.',
+  art:()=>craftSVG('rover').replace('<svg ','<svg style="width:100%;height:100%" '),
   stickers:['🤖','🛰️','🪐','🚀','🛸','🌙','☄️','🔭']});
 let lv=Math.min(L.length-1,Lab.game(GID).level||0),P,area={w:300,h:300},S=40;
 const $=i=>document.getElementById(i),rnd=k=>Math.floor(Math.random()*k);
 const R_=(c,n)=>c/n|0;
+// the 8 boxes around box c
+function around(n,c){const r=R_(c,n),q=c%n,o=[];for(let a=-1;a<2;a++)for(let b=-1;b<2;b++){const y=r+a,x=q+b;
+  if((a||b)&&y>=0&&x>=0&&y<n&&x<n)o.push(y*n+x)}return o}
 
 // ---------- puzzle generator ----------
 function places(n,s){const o=[];for(let r=0;r<n;r++)for(let c=0;c<n;c++){
   if(c+s<=n)o.push(Array.from({length:s},(_,i)=>r*n+c+i));
   if(s>1&&r+s<=n)o.push(Array.from({length:s},(_,i)=>(r+i)*n+c));}return o}
-// a placement fits if no cell is, or touches (even at a corner), another rover
-function fits(n,occ,p){return p.every(c=>{const r=R_(c,n),q=c%n;
-  for(let a=-1;a<2;a++)for(let b=-1;b<2;b++){const y=r+a,x=q+b;
-    if(y>=0&&y<n&&x>=0&&x<n&&occ[y*n+x])return false}return true})}
+// a placement fits if no box is, or touches (even at a corner), another craft
+const fits=(n,occ,p)=>p.every(c=>!occ[c]&&around(n,c).every(x=>!occ[x]));
 function layout(n,f){for(let k=0;k<4000;k++){const occ=Array(n*n).fill(0),out=[];let ok=true;
   for(const s of f){const ps=places(n,s).filter(p=>fits(n,occ,p));if(!ps.length){ok=false;break}
     const p=ps[rnd(ps.length)];p.forEach(c=>occ[c]=1);out.push(p)}
   if(ok)return out}return null}
-// Kid-level solver: works the puzzle using only one-step moves a young child can see, never "what if" guessing:
-//  1. a row or column that already has all its rover boxes: the rest of it is empty
-//  2. a row or column whose free boxes exactly match what it still needs: they are all rover
-//  3. the parking space around a rover shown at the start is empty
-//  4. a box that holds a rover has empty corner neighbours (rovers are straight and never touch)
-// Returns the number of rounds it took, or -1 if it gets stuck (the puzzle would need harder thinking).
-// Finishing also proves the answer is the only one.
-// Thinking tiers (each level allows a range, so thinking gets harder as levels go up, never too early):
-//  tier 1: zero line / done line (a line with all its rover boxes: the rest is empty), corners next to a rover are empty
-//  tier 2: full line (free boxes exactly match what a line still needs: all rover)
-//  tier 3: testing an idea ("if this box were a rover, that row would have too many, so it's empty")
-// st: -1 unknown, 0 empty, 1 rover. Applies tier-1 rules until stuck, then one tier-2 step, and so on.
+// Kid-level solver. Thinking tiers (each level allows a range, so thinking gets harder as levels go up, never too early):
+//  tier 1: zero line, done line (a line with all its craft boxes: the rest is empty), and the boxes around a craft box
+//          are empty: all 8 of them when every craft is one box, else the 4 corner ones (crafts are straight)
+//  tier 2: full line (free boxes exactly match what a line still needs: all craft)
+//  tier 3: testing an idea ("if this box held a craft, that row would have too many, so it's empty")
+// st: -1 unknown, 0 empty, 1 craft. Applies tier-1 rules until stuck, then one tier-2 step, and so on.
 // Returns {ok:false} if the board breaks a rule, else {ok:true, top: highest tier used}.
-function lrPropagate(n,rc,cc,st,maxT){const inb=(y,x)=>y>=0&&x>=0&&y<n&&x<n;let top=1,bad=false;
+function lrPropagate(n,rc,cc,st,maxT,one){let top=1,bad=false;
   const lines=[];for(let k=0;k<n;k++){lines.push([[...Array(n)].map((_,j)=>k*n+j),rc[k]]);lines.push([[...Array(n)].map((_,j)=>j*n+k),cc[k]])}
   const set=(i,v)=>{if(st[i]==-1){st[i]=v;return true}if(st[i]!=v)bad=true;return false};
+  const nb=i=>one?around(n,i):around(n,i).filter(x=>R_(x,n)!=R_(i,n)&&x%n!=i%n);
   for(;;){let ch=false;
-    for(let i=0;i<n*n;i++)if(st[i]==1){const r=R_(i,n),q=i%n;for(const[a,b]of[[-1,-1],[-1,1],[1,-1],[1,1]])if(inb(r+a,q+b))ch=set((r+a)*n+q+b,0)||ch}
+    for(let i=0;i<n*n;i++)if(st[i]==1)for(const x of nb(i))ch=set(x,0)||ch;
     for(const[line,need]of lines){const have=line.filter(i=>st[i]==1).length,free=line.filter(i=>st[i]==-1);
       if(have>need||have+free.length<need)bad=true;else if(have==need)free.forEach(i=>{ch=set(i,0)||ch})}
     if(bad)return{ok:false};
@@ -106,63 +111,70 @@ function lrPropagate(n,rc,cc,st,maxT){const inb=(y,x)=>y>=0&&x>=0&&y<n&&x<n;let 
     if(bad)return{ok:false};
     if(!ch)break}
   return{ok:true,top}}
-// Kid-level solver with a tier cap. Returns the highest tier the puzzle needed, or -1 if it can't be
-// finished within maxT. Finishing also proves the answer is the only one.
-function kidSolve(n,rc,cc,given,maxT=2){const st=Array(n*n).fill(-1),inb=(y,x)=>y>=0&&x>=0&&y<n&&x<n;
-  given.forEach(s=>s.forEach(c=>st[c]=1));
-  given.forEach(s=>s.forEach(c=>{const r=R_(c,n),q=c%n;for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)if(inb(r+a,q+b)&&st[(r+a)*n+q+b]==-1)st[(r+a)*n+q+b]=0}));
+// Kid-level solver with a tier cap. Returns the highest tier the puzzle needed, or -1 if it can't be finished
+// within maxT. Finishing also proves the answer is the only one.
+function kidSolve(n,rc,cc,given,maxT,one){const st=Array(n*n).fill(-1);
+  // a craft shown at the start is whole, so every box around it is empty
+  given.forEach(s=>s.forEach(c=>st[c]=1));given.forEach(s=>s.forEach(c=>around(n,c).forEach(x=>{if(st[x]==-1)st[x]=0})));
   let top=1;
-  for(;;){const r=lrPropagate(n,rc,cc,st,Math.min(maxT,2));if(!r.ok)return-1;top=Math.max(top,r.top);
+  for(;;){const r=lrPropagate(n,rc,cc,st,Math.min(maxT,2),one);if(!r.ok)return-1;top=Math.max(top,r.top);
     if(st.every(v=>v!=-1))return top;
     if(maxT<3)return-1;
     // tier 3: test one idea at a time
     let found=false;
     for(let i=0;i<n*n&&!found;i++){if(st[i]!=-1)continue;
-      for(const v of[1,0]){const c=st.slice();c[i]=v;if(!lrPropagate(n,rc,cc,c,2).ok){st[i]=1-v;found=true;top=3;break}}}
+      for(const v of[1,0]){const c=st.slice();c[i]=v;if(!lrPropagate(n,rc,cc,c,2,one).ok){st[i]=1-v;found=true;top=3;break}}}
     if(!found)return-1}}
 const posOf=(n,cells)=>({r:R_(cells[0],n),c:cells[0]%n,dir:cells.length>1&&cells[1]-cells[0]!=1?'v':'h'});
 
 function make(){
-  const d=L[lv],n=d.n,f=[...d.f].sort((a,b)=>b-a);let ships,rev,rc,cc;
+  const d=L[lv],n=d.n,f=[...d.f].sort((a,b)=>b-a),one=f.every(x=>x==1);let ships,rev,rc,cc;
   // try layouts until one needs exactly this level's kind of thinking (within d.t). If none turns up, relax the
-  // lowest tier, then show one more rover at the start, rather than hand out a puzzle that needs guessing.
+  // lowest tier, then show one more craft at the start, rather than hand out a puzzle that needs guessing.
   let found=false;
   for(let extra=0;extra<=f.length&&!found;extra++)for(const lo of[d.t[0],1]){
     for(let t=0;t<400&&!found;t++){
       ships=layout(n,f);rc=Array(n).fill(0);cc=Array(n).fill(0);
       ships.flat().forEach(c=>{rc[R_(c,n)]++;cc[c%n]++});
       rev=[...ships].sort(()=>Math.random()-.5).slice(0,Math.min(f.length,d.r+extra));
-      const tier=kidSolve(n,rc,cc,rev,d.t[1]);found=tier>=lo}
+      found=kidSolve(n,rc,cc,rev,d.t[1],one)>=lo}
     if(found)break}
-  // the fleet: one entry per rover; pos = where the child parked it (null = in the tray)
-  const fleet=f.map((len,k)=>({k,len,pos:null,lock:false}));
+  // the fleet: one entry per craft; one-box crafts each get their own look; pos = where the child parked it
+  let kk=rnd(KINDS.length);
+  const fleet=f.map((len,k)=>({k,len,kind:len==1?KINDS[kk++%KINDS.length]:'long',pos:null,lock:false}));
   rev.forEach(cells=>{const it=fleet.find(x=>x.len==cells.length&&!x.lock);it.pos=posOf(n,cells);it.lock=true});
-  P={n,f,ships,rc,cc,fleet,marks:new Set(),done:false};
+  P={n,f,one,ships,rc,cc,fleet,marks:new Set(),done:false};
   Lab.setLevel(GID,lv);Lab.hideWin();Lab.puzzleStart(GID);
   $('lv').textContent='Level '+(lv+1)+' of '+L.length;
   $('prev').disabled=lv==0;$('next').disabled=lv==L.length-1;
   Lab.msg(intro());draw()}
-const intro=()=>lv<2?'Drag rovers in. Numbers count their boxes.':'Tap a rover to turn it. Rovers need space.';
+const intro=()=>lv<2?'Numbers count the crafts in each row and column.':P.one?'Crafts never touch, not even at the corners.':
+  lv==4?'New! A big rocket fills 2 boxes. Numbers count boxes.':'Tap a long craft to turn it. Crafts never touch.';
 
 // ---------- rules for the child's moves ----------
 const cellsOf=(len,p)=>Array.from({length:len},(_,i)=>p.dir=='h'?p.r*P.n+p.c+i:(p.r+i)*P.n+p.c);
 const inside=(len,p)=>p.r>=0&&p.c>=0&&(p.dir=='h'?p.c+len<=P.n&&p.r<P.n:p.r+len<=P.n&&p.c<P.n);
 function taken(except){const occ=new Set();P.fleet.forEach(it=>{if(it.pos&&it!==except)cellsOf(it.len,it.pos).forEach(c=>occ.add(c))});return occ}
-function zoneOf(occ){const n=P.n,z=new Set();occ.forEach(c=>{const r=R_(c,n),q=c%n;
-  for(let a=-1;a<2;a++)for(let b=-1;b<2;b++){const y=r+a,x=q+b;if(y>=0&&x>=0&&y<n&&x<n&&!occ.has(y*n+x))z.add(y*n+x)}});return z}
-// can this rover park here? not off the grid, not on or beside another rover
-function canPark(it,p){if(!inside(it.len,p))return false;const occ=taken(it),z=zoneOf(occ);
-  return cellsOf(it.len,p).every(c=>!occ.has(c)&&!z.has(c))}
+// the boxes around parked crafts (crafts are whole once parked, so all of these must stay empty)
+function zoneOf(occ){const z=new Set();occ.forEach(c=>around(P.n,c).forEach(x=>{if(!occ.has(x))z.add(x)}));return z}
+// a craft may park anywhere on the grid that isn't on top of another craft. Parking beside one is allowed:
+// the child decides, and the two crafts then show a red ring until one moves.
+function canPark(it,p){if(!inside(it.len,p))return false;const occ=taken(it);return cellsOf(it.len,p).every(c=>!occ.has(c))}
 function park(it,p){it.pos=p;cellsOf(it.len,p).forEach(c=>P.marks.delete(c))}
+// crafts touching another craft
+function touching(){const t=new Set();P.fleet.forEach(it=>{if(!it.pos)return;const occ=taken(it),z=zoneOf(occ);
+  if(cellsOf(it.len,it.pos).some(c=>z.has(c)))t.add(it.k)});return t}
 
 // ---------- logic tracker: which rule made a step certain? ----------
-// What the child can see right now: rover boxes, and empty boxes (their ✖ marks plus every parking space).
+// What the child has worked out: craft boxes, and boxes known to be empty (their ✖ marks, plus the boxes around a
+// parked craft, which a simple rule rules out even before they are crossed).
 function seen(except){const rov=taken(except),emp=new Set([...P.marks,...zoneOf(rov)]);return{rov,emp}}
 const lineCells=(k,row)=>[...Array(P.n)].map((_,j)=>row?k*P.n+j:j*P.n+k);
-// the simple rule (if any) that decides box i is empty / is a rover, from what the child can see
+// the simple rule (if any) that decides box i is empty / holds a craft, from what the child can see
 function whyEmpty(i,s){const r=R_(i,P.n),c=i%P.n;
   if(P.rc[r]==0||P.cc[c]==0)return'zero';
   for(const[line,need]of[[lineCells(r,true),P.rc[r]],[lineCells(c,false),P.cc[c]]])if(line.filter(x=>s.rov.has(x)).length>=need)return'done';
+  if(around(P.n,i).some(x=>s.rov.has(x)))return'zone';
   return null}
 function whyRover(i,s){const r=R_(i,P.n),c=i%P.n;
   for(const[line,need]of[[lineCells(r,true),P.rc[r]],[lineCells(c,false),P.cc[c]]]){
@@ -170,38 +182,41 @@ function whyRover(i,s){const r=R_(i,P.n),c=i%P.n;
     if(need>have&&need-have==free)return'full'}
   return null}
 const solSet=()=>new Set(P.ships.flat());
-// testing an idea: would the opposite of this box (rover / empty) break a rule within a step or two?
+// testing an idea: would the opposite of this box (craft / empty) break a rule within a step or two?
 function whatIf(i,isRover,s){const st=Array(P.n*P.n).fill(-1);s.rov.forEach(c=>st[c]=1);s.emp.forEach(c=>{if(st[c]==-1)st[c]=0});
-  if(st[i]!=-1)return false;st[i]=isRover?0:1;return!lrPropagate(P.n,P.rc,P.cc,st,2).ok}
-const lineName=i=>'row '+(R_(i,P.n)+1);
+  if(st[i]!=-1)return false;st[i]=isRover?0:1;return!lrPropagate(P.n,P.rc,P.cc,st,2,P.one).ok}
+const boxName=i=>COLS[i%P.n]+(R_(i,P.n)+1);
 // a small picture of the board for the grown-ups report; `hi` boxes get a gold ring
-function snap(hi=[],mintClue){const n=P.n,s=seen(),cells=[['','gap']];
+function snap(hi=[],mintClue){const n=P.n,rov=taken(),cells=[['','gap']];
   P.cc.forEach((v,c)=>cells.push([String(v),'clue'+(mintClue&&mintClue[0]=='c'&&mintClue[1]==c?' mint':'')]));
   for(let r=0;r<n;r++){cells.push([String(P.rc[r]),'clue'+(mintClue&&mintClue[0]=='r'&&mintClue[1]==r?' mint':'')]);
-    for(let c=0;c<n;c++){const i=r*n+c;cells.push([P.marks.has(i)?'✖':'',(s.rov.has(i)?'rov':P.marks.has(i)?'x':s.emp.has(i)?'zone':'')+(hi.includes(i)?' hl':'')])}}
+    for(let c=0;c<n;c++){const i=r*n+c;cells.push([P.marks.has(i)&&!rov.has(i)?'✖':'',(rov.has(i)?'rov':P.marks.has(i)?'x':'')+(hi.includes(i)?' hl':'')])}}
   return{cols:n+1,cells}}
 // a ✖ mark is about to be added on box i
-function trackMark(i){const s=seen(),sol=solSet(),r=R_(i,P.n),c=i%P.n,box=COLS[c]+(r+1);
+function trackMark(i){const s=seen(),sol=solSet(),box=boxName(i);
   if(sol.has(i)){const w=whyRover(i,s);if(w)Lab.logic(w,'missed');return}
   const w=whyEmpty(i,s)||(whatIf(i,false,s)?'whatif':null);if(!w)return;
   P.marks.add(i);
-  const zeroLine=P.rc[r]==0?['r',r]:P.cc[c]==0?['c',c]:null;
+  const r=R_(i,P.n),c=i%P.n,zeroLine=P.rc[r]==0?['r',r]:P.cc[c]==0?['c',c]:null;
   Lab.logic(w,'used',{snap:snap([i],w=='zero'?zeroLine:null),
-    cap:w=='zero'?(zeroLine[0]=='r'?'Row '+(r+1):'Column '+COLS[c])+' said 0, so they crossed out '+box+'.':w=='whatif'?'A rover in '+box+' would have broken a rule a step later, so they crossed it out.':'That line already had all its rover boxes, so they crossed out '+box+'.'});
+    cap:{zero:(zeroLine&&zeroLine[0]=='r'?'Row '+(r+1):'Column '+COLS[c])+' said 0, so they crossed out '+box+'.',
+      done:'That line already had all its craft boxes, so they crossed out '+box+'.',
+      zone:box+' was right next to a craft, so they crossed it out.',
+      whatif:'A craft in '+box+' would have broken a rule a step later, so they crossed it out.'}[w]});
   P.marks.delete(i)}
-// rover `it` is about to be parked at p (from the tray, a move, or a turn)
+// a 0 clue was tapped and crossed out its line
+function trackZero(row,k){Lab.logic('zero','used',{snap:snap(lineCells(k,row),[row?'r':'c',k]),
+  cap:(row?'Row '+(k+1):'Column '+COLS[k])+' said 0, so they tapped it and crossed out the whole line.'})}
+// craft `it` is about to be parked at p (from the tray, a move, or a turn)
 function trackPark(it,p){const s=seen(it),sol=solSet(),cs=cellsOf(it.len,p),ok=cs.every(x=>sol.has(x));
   if(!ok){const rules=new Set(cs.filter(x=>!sol.has(x)).map(x=>whyEmpty(x,s)).filter(Boolean));rules.forEach(w=>Lab.logic(w,'missed'));return}
   const full=cs.find(x=>whyRover(x,s)=='full');
   const shown=()=>{const saved=it.pos;it.pos=p;const sn=snap(cs);it.pos=saved;return sn};
+  if(full!=null)Lab.logic('full','used',{snap:shown(),cap:'The free boxes matched what the line still needed, so they parked the '+nameOf(it)+' at '+boxName(cs[0])+'.'});
   // no simple rule decided it, but leaving a box of it empty would have broken a rule: testing an idea
-  if(full==null&&cs.some(x=>!whyRover(x,s)&&whatIf(x,true,s)))Lab.logic('whatif','used',{snap:shown(),cap:'No single clue decided it, but any other way would have broken a rule, so they parked the '+NAME[it.len]+' there.'});
-  if(full!=null)Lab.logic('full','used',{snap:shown(),cap:'The '+lineName(full)+' clue matched its free boxes, so they parked the '+NAME[it.len]+' there.'});
-  // the parking spaces of other rovers narrowed this line down: the no-touch rule helped
-  const lines=new Set();cs.forEach(x=>{lineCells(R_(x,P.n),true).forEach(y=>lines.add(y));lineCells(x%P.n,false).forEach(y=>lines.add(y))});
-  if([...lines].some(y=>zoneOf(s.rov).has(y)))Lab.logic('zone','used',{snap:shown(),cap:'They parked the '+NAME[it.len]+' clear of another rover\'s parking space.'})}
-// where a parked rover goes when tapped to turn: first around its front box (as before); if that has no room,
-// around the box that was tapped; failing that, the nearest spot pointing the new way that still touches that box.
+  else if(cs.some(x=>whatIf(x,true,s)))Lab.logic('whatif','used',{snap:shown(),cap:'No single clue decided it, but any other way would have broken a rule, so they parked the '+nameOf(it)+' at '+boxName(cs[0])+'.'})}
+// where a parked craft goes when tapped to turn: first around its front box; if that has no room, around the box
+// that was tapped; failing that, the nearest spot pointing the new way that still touches that box.
 function turnSpot(it,tapped){const n=P.n,old=it.pos,nd=old.dir=='h'?'v':'h',X=cellsOf(it.len,old)[Math.min(tapped,it.len-1)],xr=R_(X,n),xc=X%n,best=[];
   for(let r=0;r<n;r++)for(let c=0;c<n;c++){const p={r,c,dir:nd};if(!canPark(it,p))continue;
     const cs=cellsOf(it.len,p),dist=Math.min(...cs.map(q=>Math.abs(R_(q,n)-xr)+Math.abs(q%n-xc)));if(dist>1)continue;
@@ -213,70 +228,89 @@ function turnSpot(it,tapped){const n=P.n,old=it.pos,nd=old.dir=='h'?'v':'h',X=ce
 function size(){if(!P)return;const k=P.n+2;
   S=Math.max(24,Math.min(96,Math.floor((Math.min(area.w,area.h)-20-G4*(k-1))/k)));
   $('g').style.setProperty('--s',S+'px');$('g').style.setProperty('--k',k)}
-// ---------- the space fleet: rover 1 box, rocket 2, satellite 3, big rocket 4 ----------
-// Each craft is drawn flat and points along its length, front at the LEFT. A turned craft is the same
-// drawing rotated a quarter turn, so its front sits on the top box (a rocket stood up points to the sky).
+// ---------- the space fleet ----------
 const INK='#0E3550',SKY='#8FC3E6',DEEP='#5E9BCB',HULL='#F4F7FA',GLASS='#D7F2E8',SUN='#F3CF6B',LAV='#B9A6E3',PINK='#F2A7C6',APRICOT='#F5B97F',HUB='#E3F1FB';
-function vehicle(len,u,dir){
-  const g=G4,W=len*u+(len-1)*g,cx=i=>i*(u+g)+u/2,c=u/2,sw=Math.max(1,u*.04),f=v=>+v.toFixed(1);
-  const st=o=>o?' stroke="'+INK+'" stroke-width="'+f(sw*o)+'" stroke-linejoin="round"':'';
-  const R=(x,y,w,h,r,fill,o=1)=>'<rect x="'+f(x)+'" y="'+f(y)+'" width="'+f(w)+'" height="'+f(h)+'" rx="'+f(r)+'" fill="'+fill+'"'+st(o)+'/>';
-  const C=(x,y,r,fill,o=1)=>'<circle cx="'+f(x)+'" cy="'+f(y)+'" r="'+f(r)+'" fill="'+fill+'"'+st(o)+'/>';
-  const Pg=(pts,fill,o=1)=>'<polygon points="'+pts.map(p=>p.map(f).join(',')).join(' ')+'" fill="'+fill+'"'+st(o)+'/>';
-  const Pa=(d,fill,o=1)=>'<path d="'+d+'" fill="'+fill+'"'+st(o)+'/>';
-  const Ln=(x1,y1,x2,y2,w=1,col=INK)=>'<line x1="'+f(x1)+'" y1="'+f(y1)+'" x2="'+f(x2)+'" y2="'+f(y2)+'" stroke="'+col+'" stroke-width="'+f(sw*w)+'" stroke-linecap="round"/>';
-  let s='';
-  if(len==1){
+const svgKit=(u,sw)=>{const f=v=>+v.toFixed(1),st=o=>o?' stroke="'+INK+'" stroke-width="'+f(sw*o)+'" stroke-linejoin="round"':'';
+  return{f,R:(x,y,w,h,r,fill,o=1)=>'<rect x="'+f(x)+'" y="'+f(y)+'" width="'+f(w)+'" height="'+f(h)+'" rx="'+f(r)+'" fill="'+fill+'"'+st(o)+'/>',
+    C:(x,y,r,fill,o=1)=>'<circle cx="'+f(x)+'" cy="'+f(y)+'" r="'+f(r)+'" fill="'+fill+'"'+st(o)+'/>',
+    Pg:(pts,fill,o=1)=>'<polygon points="'+pts.map(p=>p.map(f).join(',')).join(' ')+'" fill="'+fill+'"'+st(o)+'/>',
+    Pa:(d,fill,o=1)=>'<path d="'+d+'" fill="'+fill+'"'+st(o)+'/>',
+    Ln:(x1,y1,x2,y2,w=1,col=INK)=>'<line x1="'+f(x1)+'" y1="'+f(y1)+'" x2="'+f(x2)+'" y2="'+f(y2)+'" stroke="'+col+'" stroke-width="'+f(sw*w)+'" stroke-linecap="round"/>'}};
+// one-box crafts, drawn in a 100×100 box
+function craftSVG(kind){const{R,C,Pg,Pa,Ln}=svgKit(100,4);let s='';
+  if(kind=='rover'){
     // a cute little rover: round body, a screen face with a smile, an antenna and two chunky wheels
-    s+=Ln(u*.62,u*.2,u*.72,u*.06,1.2)+C(u*.72,u*.06,u*.06,SUN);
-    s+=R(u*.12,u*.2,u*.76,u*.5,u*.2,SKY);
-    s+=R(u*.22,u*.28,u*.5,u*.28,u*.1,GLASS,.8)+C(u*.38,u*.4,u*.045,INK,0)+C(u*.56,u*.4,u*.045,INK,0)+
-       Pa('M'+f(u*.4)+' '+f(u*.48)+' Q'+f(u*.47)+' '+f(u*.53)+' '+f(u*.54)+' '+f(u*.48),'none',.7);
-    s+=C(u*.13,u*.56,u*.05,SUN,.6);                                   // headlight
-    s+=[u*.3,u*.7].map(x=>C(x,u*.78,u*.15,INK,0)+C(x,u*.78,u*.065,HUB,0)).join('');
-  }else if(len==3){
-    // satellite: blue solar panels on both ends, a gold body with a dish in the middle
+    s+=Ln(62,20,72,8,1.2)+C(72,8,6,SUN)+R(12,22,76,48,20,SKY);
+    s+=R(22,30,50,26,10,GLASS,.8)+C(38,42,4.5,INK,0)+C(56,42,4.5,INK,0)+Pa('M40 49 Q47 54 54 49','none',.7)+C(13,56,5,SUN,.6);
+    s+=[30,70].map(x=>C(x,78,15,INK,0)+C(x,78,6.5,HUB,0)).join('');
+  }else if(kind=='rocket'){
+    // a little rocket standing up: pink nose, round window, blue fins and a flame
+    s+=Pg([[38,84],[50,98],[62,84]],APRICOT,.6)+Pg([[44,84],[50,93],[56,84]],SUN,0);
+    s+=Pg([[34,58],[18,82],[36,80]],SKY)+Pg([[66,58],[82,82],[64,80]],SKY);
+    s+=Pa('M50 6 C66 18 68 40 66 84 L34 84 C32 40 34 18 50 6 Z',HULL)+Pa('M50 6 C60 13 64 22 65 30 L35 30 C36 22 40 13 50 6 Z',PINK);
+    s+=C(50,48,10,GLASS,1.2)+C(47,45,3,'#fff',0)+R(34,70,32,5,0,LAV,.6);
+  }else if(kind=='satellite'){
+    // a little satellite: blue solar panels on both sides, a gold body and a dish
+    s+=Ln(8,52,92,52,1.4);
+    [4,66].forEach(x=>{s+=R(x,30,30,44,3,DEEP);for(let k=1;k<3;k++)s+=Ln(x+k*10,30,x+k*10,74,.5,'#BFE0F5');s+=Ln(x,52,x+30,52,.5,'#BFE0F5')});
+    s+=R(36,34,28,36,5,SUN)+Ln(40,46,60,46,.5,'#C9A13C')+Ln(40,58,60,58,.5,'#C9A13C');
+    s+=Ln(50,34,50,20,1)+Pa('M36 22 Q50 8 64 22 Z',HULL,.9)+C(50,18,3.5,PINK,.6);
+  }else{
+    // a space shuttle seen from above: white body, wide wings, a dark nose and a window
+    s+=Pg([[50,26],[12,84],[88,84]],HULL)+Pa('M50 6 C60 16 62 34 62 88 L38 88 C38 34 40 16 50 6 Z',HULL);
+    s+=Pa('M50 6 C55 10 58 16 59 22 L41 22 C42 16 45 10 50 6 Z',INK,0);
+    s+=R(44,28,12,10,4,GLASS,.8)+Pg([[44,88],[50,97],[56,88]],APRICOT,.6)+R(38,62,24,5,0,SKY,.6);
+  }
+  return '<svg viewBox="0 0 100 100" aria-hidden="true">'+s+'</svg>'}
+// long crafts: drawn flat pointing along their length, front at the LEFT; a turned one is the same drawing
+// rotated a quarter turn, so its front sits on the top box
+function longSVG(len,u,dir){
+  const g=G4,W=len*u+(len-1)*g,cx=i=>i*(u+g)+u/2,c=u/2,{f,R,C,Pg,Pa,Ln}=svgKit(u,Math.max(1,u*.04));let s='';
+  if(len==3){
+    // space station: blue solar panels on both ends, a gold body with a dish in the middle
     s+=Ln(cx(0),c,cx(2),c,1.6);
     [0,2].forEach(i=>{const x=cx(i);s+=R(x-u*.42,c-u*.36,u*.84,u*.72,u*.05,DEEP);
       for(let k=1;k<4;k++)s+=Ln(x-u*.42+k*u*.21,c-u*.36,x-u*.42+k*u*.21,c+u*.36,.5,'#BFE0F5');s+=Ln(x-u*.42,c,x+u*.42,c,.5,'#BFE0F5')});
     const m=cx(1);s+=R(m-u*.32,c-u*.32,u*.64,u*.64,u*.08,SUN)+Ln(m-u*.24,c-u*.13,m+u*.24,c-u*.13,.5,'#C9A13C')+Ln(m-u*.24,c+u*.13,m+u*.24,c+u*.13,.5,'#C9A13C');
     s+=C(m,c,u*.21,HULL)+C(m,c,u*.1,LAV,.8)+Ln(m,c,m+u*.08,c-u*.38,1)+C(m+u*.08,c-u*.4,u*.055,PINK,.8);
   }else{
-    // rocket (2 boxes) or big rocket (4): pink nose at the front, round windows, blue fins and a little flame
+    // big rocket: pink nose at the front, a round window, blue fins and a little flame
     const b0=W*.2,b1=W*.86,h=u*.26;
     s+=Pg([[W*.88,c-h*.5],[W*.995,c-h*.25],[W*.97,c],[W*.995,c+h*.25],[W*.88,c+h*.5]],APRICOT,.6)+Pg([[W*.88,c-h*.28],[W*.955,c],[W*.88,c+h*.28]],SUN,0);
     s+=Pg([[W*.62,c-h],[W*.8,c-h],[W*.9,c-u*.47],[W*.76,c-u*.45]],SKY)+Pg([[W*.62,c+h],[W*.8,c+h],[W*.9,c+u*.47],[W*.76,c+u*.45]],SKY);
     s+=R(b0,c-h,b1-b0,h*2,h*.6,HULL);
     s+=Pa('M'+f(b0+2)+' '+f(c-h)+' C'+f(W*.09)+' '+f(c-h)+' '+f(W*.02)+' '+f(c-h*.35)+' '+f(W*.015)+' '+f(c)+' C'+f(W*.02)+' '+f(c+h*.35)+' '+f(W*.09)+' '+f(c+h)+' '+f(b0+2)+' '+f(c+h)+' Z',PINK);
-    s+=R(W*.5,c-h,W*.05,h*2,0,LAV,.6);
-    (len>=4?[W*.31,W*.42]:[W*.36]).forEach(x=>s+=C(x,c,u*.12,GLASS,1.2)+C(x-u*.03,c-u*.03,u*.03,'#fff',0));
-    if(len>=4)s+=R(W*.66,c-h,W*.03,h*2,0,PINK,.6);
+    s+=R(W*.5,c-h,W*.05,h*2,0,LAV,.6)+C(W*.36,c,u*.12,GLASS,1.2)+C(W*.36-u*.03,c-u*.03,u*.03,'#fff',0);
   }
   const inner=dir=='v'?'<g transform="translate('+f(u)+',0) rotate(90)">'+s+'</g>':s;
   return '<svg viewBox="0 0 '+f(dir=='v'?u:W)+' '+f(dir=='v'?W:u)+'" aria-hidden="true">'+inner+'</svg>'}
 function roverHTML(it,cls,extra){
   const segs=Array.from({length:it.len},()=>'<span class="seg"></span>').join('');
   const dir=cls=='tp'?(it.trayDir||'h'):(it.pos?it.pos.dir:'h');
-  const u=cls=='tp'?(dir=='h'?36:it.len==4?17:22):S;
-  return '<div class="rv '+dir+' l'+it.len+(it.lock?' lock':'')+'" data-k="'+it.k+'" '+(extra||'')+' role="button" aria-label="'+NAME[it.len]+', '+it.len+' long">'+vehicle(it.len,u,dir)+segs+'</div>'}
+  const u=cls=='tp'?(dir=='h'?36:it.len==3?17:22):S;
+  return '<div class="rv '+dir+' l'+it.len+(it.lock?' lock':'')+(cls&&cls!='tp'?' '+cls:'')+'" data-k="'+it.k+'" '+(extra||'')+' role="button" aria-label="'+nameOf(it)+(it.len>1?', '+it.len+' boxes long':'')+'">'+
+    (it.len==1?craftSVG(it.kind):longSVG(it.len,u,dir))+segs+'</div>'}
 function cur(){const{n}=P,r=Array(n).fill(0),c=Array(n).fill(0);taken().forEach(i=>{r[R_(i,n)]++;c[i%n]++});return{r,c}}
 function draw(){
-  const{n,rc,cc}=P,k=cur(),occ=taken(),z=zoneOf(occ);size();
-  const st=(have,need)=>have==need?'ok':have>need?'over':'';
+  const{n,rc,cc}=P,k=cur(),occ=taken(),tch=touching();size();
+  // a 0 turns mint only once its whole line is crossed out (until then it waits, ringed, to be tapped)
+  const crossed=(row,i)=>lineCells(i,row).every(x=>P.marks.has(x)&&!occ.has(x));
+  const st=(have,need,row,i)=>need==0?(have?'over zero':crossed(row,i)?'ok zero':'zero'):have==need?'ok':have>need?'over':'';
+  const zero=(row,i)=>' data-'+(row?'row':'col')+'="'+i+'" role="button" aria-label="'+(row?'Row '+(i+1):'Column '+COLS[i])+' is 0: cross it out"';
   let h='<div class="x"></div><div class="x"></div>'+[...Array(n)].map((_,c)=>'<div class="x lab">'+COLS[c]+'</div>').join('');
-  h+='<div class="x"></div><div class="x"></div>'+cc.map((v,c)=>'<div class="x num '+st(k.c[c],v)+'">'+v+'</div>').join('');
+  h+='<div class="x"></div><div class="x"></div>'+cc.map((v,c)=>'<div class="x num '+st(k.c[c],v,false,c)+'"'+(v==0?zero(false,c):'')+'>'+v+'</div>').join('');
   for(let r=0;r<n;r++){
-    h+='<div class="x lab">'+(r+1)+'</div><div class="x num '+st(k.r[r],rc[r])+'">'+rc[r]+'</div>';
+    h+='<div class="x lab">'+(r+1)+'</div><div class="x num '+st(k.r[r],rc[r],true,r)+'"'+(rc[r]==0?zero(true,r):'')+'>'+rc[r]+'</div>';
     for(let c=0;c<n;c++){const i=r*n+c;
-      h+='<div class="x cell'+(z.has(i)?' zone':'')+'" data-i="'+i+'" aria-label="'+COLS[c]+(r+1)+'">'+(P.marks.has(i)&&!z.has(i)&&!occ.has(i)?'✖':'')+'</div>'}}
-  // parked rovers sit on top of the boxes they cover
+      h+='<div class="x cell" data-i="'+i+'" aria-label="'+COLS[c]+(r+1)+'">'+(P.marks.has(i)&&!occ.has(i)?'✖':'')+'</div>'}}
+  // parked crafts sit on top of the boxes they cover
   P.fleet.forEach(it=>{if(!it.pos)return;const x=(it.pos.c+2)*(S+G4),y=(it.pos.r+2)*(S+G4);
-    h+=roverHTML(it,'',' style="left:'+x+'px;top:'+y+'px"')});
+    h+=roverHTML(it,tch.has(it.k)?'touch':'',' style="left:'+x+'px;top:'+y+'px"')});
   $('g').innerHTML=h;
   const left=P.fleet.filter(it=>!it.pos);
-  $('tray').innerHTML=left.length?left.map(it=>roverHTML(it,'tp','data-tray="1"')).join(''):'<span class="empty">All rovers are parked</span>'}
+  $('tray').innerHTML=left.length?left.map(it=>roverHTML(it,'tp','data-tray="1"')).join(''):'<span class="empty">Every craft is parked</span>'}
 
-// ---------- touch: drag rovers, tap to turn, tap a box for ✖ ----------
+// ---------- touch: drag crafts, tap a long craft to turn it, tap a box for ✖, tap a 0 to cross out its line ----------
 let D=null,ghost=null;
 function hoverCell(x,y){const b=$('g').getBoundingClientRect(),step=S+G4;
   return{r:Math.floor((y-b.top)/step)-2,c:Math.floor((x-b.left)/step)-2}}
@@ -286,12 +320,17 @@ function preview(t){document.querySelectorAll('.pv-ok,.pv-bad').forEach(el=>el.c
   if(!t||!t.onGrid)return;const it=P.fleet[D.k],ok=canPark(it,t.p);
   for(let i=0;i<it.len;i++){const r=t.p.r+(t.p.dir=='v'?i:0),c=t.p.c+(t.p.dir=='h'?i:0);
     if(r<0||c<0||r>=P.n||c>=P.n)continue;const el=document.querySelector('.cell[data-i="'+(r*P.n+c)+'"]');if(el)el.classList.add(ok?'pv-ok':'pv-bad')}}
+function crossLine(row,k){const occ=taken(),cs=lineCells(k,row).filter(i=>!occ.has(i));
+  if(cs.every(i=>P.marks.has(i)))cs.forEach(i=>P.marks.delete(i));   // tapped again: take the crosses away
+  else{trackZero(row,k);cs.forEach(i=>P.marks.add(i))}
+  Lab.sfx('mark');draw()}
 addEventListener('pointerdown',e=>{
   if(!P||P.done||!e.target.closest)return;
-  const rv=e.target.closest('.rv'),cell=e.target.closest('.cell');
-  if(rv){const it=P.fleet[+rv.dataset.k];if(it.lock){Lab.msg('That rover was found for you.');return}
+  const rv=e.target.closest('.rv'),zero=e.target.closest('.num.zero'),cell=e.target.closest('.cell');
+  if(rv){const it=P.fleet[+rv.dataset.k];if(it.lock){Lab.msg('That craft was found for you.');return}
     const segs=[...rv.querySelectorAll('.seg')],grab=Math.max(0,segs.indexOf(e.target.closest('.seg')));
     D={k:it.k,fromTray:!!rv.dataset.tray,dir:rv.dataset.tray?(it.trayDir||'h'):it.pos.dir,grab,x:e.clientX,y:e.clientY,moved:false};e.preventDefault()}
+  else if(zero){const row=zero.dataset.row!=null;crossLine(row,+(row?zero.dataset.row:zero.dataset.col));e.preventDefault()}
   else if(cell){D={cell:+cell.dataset.i,x:e.clientX,y:e.clientY,moved:false};e.preventDefault()}});
 addEventListener('pointermove',e=>{
   if(!D||D.k==null)return;
@@ -302,26 +341,28 @@ addEventListener('pointermove',e=>{
   const off=D.grab*(S+G4)+S/2;
   ghost.style.left=(e.clientX-(D.dir=='h'?off:S/2))+'px';ghost.style.top=(e.clientY-(D.dir=='v'?off:S/2))+'px';
   preview(target(e))});
+// after a craft is parked: a gentle word if it touches another one (the child decides where it goes instead)
+function afterPark(){if(touching().size){Lab.logic('zone','missed');Lab.msg('These crafts are touching. They need space all around.');draw();Lab.wobble($('bd'));return}
+  Lab.msg('');draw();autoCheck()}
 addEventListener('pointerup',e=>{
   if(!D)return;const d=D;D=null;if(ghost){ghost.remove();ghost=null}preview(null);
-  if(d.cell!=null){if(d.moved)return;const occ=taken();if(occ.has(d.cell)||zoneOf(occ).has(d.cell))return;
+  if(d.cell!=null){if(d.moved)return;if(taken().has(d.cell))return;
     if(!P.marks.has(d.cell))trackMark(d.cell);
     P.marks.has(d.cell)?P.marks.delete(d.cell):P.marks.add(d.cell);Lab.sfx('mark');draw();return}
   const it=P.fleet[d.k];
   if(!d.moved){
-    if(it.len==1){if(d.fromTray)Lab.msg('Drag the rover onto the grid.');return}
+    if(it.len==1){if(d.fromTray)Lab.msg('Drag it onto the grid.');return}
     if(d.fromTray){   // turn it in the tray, so it drops onto the grid the way it now points
       it.trayDir=(it.trayDir||'h')=='h'?'v':'h';Lab.sfx('turn');draw();
       Lab.msg('Now it goes '+(it.trayDir=='v'?'down':'across')+'. Drag it in.');return}
     const p=turnSpot(it,d.grab);
-    if(p){trackPark(it,p);park(it,p);Lab.sfx('turn');Lab.msg('');draw();autoCheck()}
+    if(p){trackPark(it,p);park(it,p);Lab.sfx('turn');afterPark()}
     else{Lab.msg('No room to turn it here.');Lab.wobble(document.querySelector('#g .rv[data-k="'+it.k+'"]'))}
     return}
   D={...d};const t=target(e);D=null;
-  if(!t.onGrid){if(!d.fromTray){it.trayDir=it.pos.dir;it.pos=null;Lab.msg('');draw()}return}   // dropped off the grid: back to the tray, still pointing the same way
-  if(canPark(it,t.p)){trackPark(it,t.p);park(it,t.p);Lab.sfx('place');Lab.msg('');draw();autoCheck()}
-  else{if(inside(it.len,t.p))Lab.logic('zone','missed');   // tried to park on or beside another rover
-    Lab.msg(inside(it.len,t.p)?'No room there. Rovers need space around them.':'That spot is off the grid.');Lab.wobble($('bd'))}});
+  if(!t.onGrid){if(!d.fromTray){it.trayDir=it.pos.dir;it.pos=null;Lab.msg('');draw()}return}   // dropped off the grid: back to the tray
+  if(canPark(it,t.p)){trackPark(it,t.p);park(it,t.p);Lab.sfx('place');afterPark()}
+  else{Lab.msg(inside(it.len,t.p)?'Another craft is already there.':'That spot is off the grid.');Lab.wobble($('bd'))}});
 addEventListener('pointercancel',()=>{if(ghost){ghost.remove();ghost=null}D=null;preview(null)});
 
 // ---------- buttons ----------
@@ -329,32 +370,33 @@ function problem(){const{n,rc,cc}=P,k=cur();
   const inTray=P.fleet.filter(it=>!it.pos).length;
   for(let r=0;r<n;r++)if(k.r[r]>rc[r])return'Row '+(r+1)+' has '+(k.r[r]-rc[r])+' too many.';
   for(let c=0;c<n;c++)if(k.c[c]>cc[c])return'Column '+COLS[c]+' has '+(k.c[c]-cc[c])+' too many.';
-  if(inTray)return inTray==1?'One rover is still in the tray.':inTray+' rovers are still in the tray.';
+  if(touching().size)return'Two crafts are touching.';
+  if(inTray)return inTray==1?'One craft is still in the tray.':inTray+' crafts are still in the tray.';
   for(let r=0;r<n;r++)if(k.r[r]<rc[r])return'Row '+(r+1)+' needs '+(rc[r]-k.r[r])+' more.';
   for(let c=0;c<n;c++)if(k.c[c]<cc[c])return'Column '+COLS[c]+' needs '+(cc[c]-k.c[c])+' more.';
   return''}
-// no Check button: the game wins by itself as soon as every rover is right, like the other games.
-// When every rover is parked but something is off, it says gently what to look at.
+// no Check button: the game wins by itself as soon as every craft is right, like the other games.
+// When every craft is parked but something is off, it says gently what to look at.
 function autoCheck(){if(P.done)return;const e=problem();
-  if(!e){P.done=true;Lab.msg('All rovers found!');setTimeout(celebrate,800);return}
+  if(!e){P.done=true;Lab.msg('All crafts found!');setTimeout(celebrate,800);return}
   if(!P.fleet.some(it=>!it.pos)){Lab.msg('Nearly! '+e);Lab.wobble($('bd'))}}
 function celebrate(){
   const last=lv==L.length-1;
   Lab.win({game:GID,hero:'🤖',title:last?'You finished all the levels!':null,
-    lesson:'Row and column numbers point to every rover.',
+    lesson:'Row and column numbers point to every craft.',
     next:last?null:()=>{lv++;make()},again:make})}
-// hint: park one rover where it really belongs, and send back any rover in its way
+// hint: park one craft where it really belongs, and send back any craft in its way or touching it
 $('hint').onclick=()=>{if(P.done)return;const n=P.n;
   const locked=new Set();P.fleet.forEach(it=>{if(it.lock)cellsOf(it.len,it.pos).forEach(c=>locked.add(c))});
   const ship=P.ships.find(s=>!s.every(c=>locked.has(c)));
-  if(!ship){Lab.msg('Every rover is already showing.');return}
+  if(!ship){Lab.msg('Every craft is already showing.');return}
   const p=posOf(n,ship),same=it=>it.pos&&it.pos.r==p.r&&it.pos.c==p.c&&(it.len==1||it.pos.dir==p.dir);
-  // tracker: a hint, and the rule that would have found this rover (if a simple one did)
+  // tracker: a hint, and the rule that would have found this craft (if a simple one did)
   Lab.hintUsed();{const sv=seen(),w=ship.map(x=>whyRover(x,sv)).find(Boolean);if(w)Lab.logic(w,'hint')}
   const it=P.fleet.find(x=>!x.lock&&x.len==ship.length&&same(x))||P.fleet.find(x=>!x.lock&&x.len==ship.length&&!x.pos)||P.fleet.find(x=>!x.lock&&x.len==ship.length);
   it.pos=null;it.lock=true;
   P.fleet.forEach(o=>{if(o!==it&&o.pos&&!o.lock&&!canParkWith(o,ship))o.pos=null});
-  Lab.sfx('hint');park(it,p);draw();Lab.msg('💡 A '+NAME[ship.length]+' is parked at '+COLS[p.c]+(p.r+1)+'.');autoCheck()};
+  Lab.sfx('hint');park(it,p);draw();Lab.msg('💡 A '+nameOf(it)+' is parked at '+COLS[p.c]+(p.r+1)+'.');autoCheck()};
 function canParkWith(o,ship){const n=P.n,cs=cellsOf(o.len,o.pos);
   return cs.every(c=>ship.every(s=>Math.abs(R_(s,n)-R_(c,n))>1||Math.abs(s%n-c%n)>1))}
 $('reset').onclick=()=>{if(P.done)return;P.fleet.forEach(it=>{if(!it.lock)it.pos=null});P.marks.clear();draw();Lab.msg(intro())};

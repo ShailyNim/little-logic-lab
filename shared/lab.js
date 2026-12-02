@@ -128,15 +128,14 @@
       '<div class="tl pick" '+at(116,8,'color:var(--on-sky)')+'><span class="num">2</span></div>'+
       '<div class="tl" '+at(180,8,'background:var(--pink-t);color:var(--given)')+'>3</div>'+
       ch(58,1,'sun')+ch(102,2,'sky','c2')+ch(146,3,'pink')+FIN+'</div>'},
-    rovers:g=>{const box=(x,y,t,cls='',w=52,h=52,bg='')=>'<div class="'+cls+'" '+at(x,y,'width:'+w+'px;height:'+h+'px;border-radius:12px;display:flex;align-items:center;justify-content:center;font:800 22px var(--font);'+bg)+'>'+t+'</div>';
-      // one row of 4 boxes: drag a rover onto the right two (its parking space appears beside it),
-      // then tap the far-left box to cross it out
-      const mint='background:var(--mint);color:var(--on-mint)',X=[48,96,144,192];
+    rovers:g=>{const box=(x,y,t,cls='',w=40,h=40,bg='')=>'<div class="'+cls+'" '+at(x,y,'width:'+w+'px;height:'+h+'px;border-radius:10px;display:flex;align-items:center;justify-content:center;font:800 20px var(--font);'+bg)+'>'+t+'</div>';
+      // a 2×3 grid: tap the row that says 0 to cross it all out, then drag a rover into the one box left that fits
+      const cell='background:var(--panel);color:var(--text-soft)',X=[40,84,128];
       return '<div class="demo d-lr" aria-hidden="true">'+
-      box(48,0,'0','',44,34,mint)+box(96,0,'0','',44,34,mint)+box(144,0,'1','ok',44,34)+box(192,0,'1','ok',44,34)+box(4,40,'2','ok',36,44)+
-      X.map((x,i)=>box(x,40,i==0?'<span class="x">✖</span>':'',i==1?'zone':'',44,44,'background:var(--panel);color:var(--text-soft)')).join('')+
-      '<div '+at(0,92,'width:240px;height:58px;border-radius:14px;background:var(--page)')+'></div>'+
-      '<div class="rov" style="width:92px;height:44px;border-radius:14px;background:rgba(143,195,230,.3)">'+(g.art?g.art():'🤖')+'</div>'+FIN+'</div>'},
+      box(40,0,'0','',40,30)+box(84,0,'1','ok',40,30)+box(128,0,'0','',40,30)+
+      box(0,34,'0','z',34,40)+box(0,78,'1','ok',34,40)+
+      X.map(x=>box(x,34,'<span class="x">✖</span>','',40,40,cell)).join('')+X.map(x=>box(x,78,'','',40,40,cell)).join('')+
+      '<div class="rov" style="width:40px;height:40px;border-radius:10px;background:rgba(143,195,230,.3)">'+(g.art?g.art():'🤖')+'</div>'+FIN+'</div>'},
     trails:()=>{const P=[[40,35],[120,35],[200,35],[200,110],[120,110],[40,110]],C=['#5BBF9F','#6FB0DE','#A38FDB','#EC92B8','#F2A766'];
       return '<div class="demo d-st" aria-hidden="true"><svg width="240" height="150" viewBox="0 0 240 150">'+
       P.map(([x,y])=>'<rect x="'+(x-28)+'" y="'+(y-28)+'" width="56" height="56" rx="12" fill="var(--panel)"/>').join('')+
