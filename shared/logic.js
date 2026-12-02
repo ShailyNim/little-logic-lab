@@ -105,7 +105,7 @@ const MOVES=[
   home:'Build a block tower that topples. Ask: which block made it wobble? Change just that one.',
   demo:{in:'Star Trails',cols:3,cells:[E('','path'),E('','path'),E('•'),E('•'),E('🚀','path'),E('•'),E('•'),E('•'),E('•')],
    steps:[[4,'🚀','path hl','Stuck: the top-right dot can\'t be reached now.'],[4,'•','','Slide back one step…'],[1,'🚀','path','…and go a different way.'],[2,'','path','']]}},
- {id:'whatif',name:'What if…?',kind:'test',games:['rovers','chips','sudoku'],practise:['rovers','Lost Rovers levels 7 to 10, Number Chips level 13'],
+ {id:'whatif',name:'What if…?',kind:'test',games:['rovers','chips','sudoku'],practise:['rovers','Number Chips level 13, now and then Lost Rovers levels 11 and 12'],
   what:'Trying a possibility in your head, following it a step or two, and seeing that it breaks a rule, so the other choice must be right.',
   why:'This is reasoning by "what if": testing an idea and learning from where it fails. It is the hardest thinking in these games, so it only appears on the top levels, after the simpler moves are secure.',
   looks:'On the hardest levels they pause, try an idea in their head, and then correctly fill a box that no single clue decides.',

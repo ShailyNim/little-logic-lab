@@ -56,15 +56,16 @@ body{--accent:var(--sky);--on-accent:var(--on-sky);--g:4px}
 </main>
 <script>
 // n grid size, f craft lengths in boxes, r crafts shown at the start, t [lowest, highest] thinking tier a puzzle on
-// this level may need (see lrPropagate). Levels 1-4 use only one-box crafts (rover, rocket, satellite, shuttle);
-// from level 5 longer crafts join in (a 2-box big rocket, a 3-box space station). Crafts never touch, not even at
-// the corners. Thinking gets harder as the levels go up, never too early: levels 1-6 need only simple line rules,
-// level 7 may need testing an idea, levels 8-10 always do.
+// this level may need (see lrPropagate), w the most "what if" steps a puzzle may need. New things come one at a
+// time: levels 1-4 use only one-box crafts (rover, rocket, satellite, shuttle); 2-box big rockets join at level 5
+// and get four levels to settle in; one 3-box giant rocket joins at level 9. Crafts never touch, not even at the
+// corners. Levels 1-10 need only simple line rules; levels 11 and 12 now and then need one "what if" step (about
+// 1 puzzle in 8). No puzzle ever needs a chain of guesses.
 const L=[{n:3,f:[1],r:0,t:[1,2]},{n:3,f:[1,1],r:0,t:[1,2]},{n:4,f:[1,1],r:0,t:[1,2]},{n:4,f:[1,1,1],r:0,t:[1,2]},
- {n:5,f:[2,1,1],r:0,t:[1,2]},{n:5,f:[2,2,1],r:0,t:[1,2]},{n:6,f:[3,2,1,1],r:0,t:[1,3]},{n:6,f:[3,2,2,1],r:0,t:[3,3]},
- {n:7,f:[3,2,2,1,1],r:0,t:[3,3]},{n:7,f:[3,3,2,2,1],r:0,t:[3,3]}];
+ {n:5,f:[2,1,1],r:0,t:[1,2]},{n:5,f:[2,2,1],r:0,t:[1,2]},{n:6,f:[2,2,1,1],r:0,t:[1,2]},{n:6,f:[2,2,1,1,1],r:0,t:[1,2]},
+ {n:6,f:[3,1,1,1],r:0,t:[1,2]},{n:7,f:[3,2,1,1],r:0,t:[1,2]},{n:7,f:[3,2,2,1],r:0,t:[1,3],w:1},{n:7,f:[3,2,2,1,1],r:0,t:[1,3],w:1}];
 // one-box crafts only look different; any of them can go in any one-box spot
-const KINDS=['rover','rocket','satellite','shuttle'],LONG={2:'big rocket',3:'space station'};
+const KINDS=['rover','rocket','satellite','shuttle'],LONG={2:'big rocket',3:'giant rocket'};
 const COLS='ABCDEFG',GID='rovers',G4=4;
 const nameOf=it=>it.len==1?it.kind:LONG[it.len];
 Lab.setupGame({id:GID,
@@ -112,8 +113,8 @@ function lrPropagate(n,rc,cc,st,maxT,one){let top=1,bad=false;
     if(!ch)break}
   return{ok:true,top}}
 // Kid-level solver with a tier cap. Returns the highest tier the puzzle needed, or -1 if it can't be finished
-// within maxT. Finishing also proves the answer is the only one.
-function kidSolve(n,rc,cc,given,maxT,one){const st=Array(n*n).fill(-1);
+// within maxT using at most maxIf "what if" steps. Finishing also proves the answer is the only one.
+function kidSolve(n,rc,cc,given,maxT,one,maxIf=99){const st=Array(n*n).fill(-1);let ifs=0;
   // a craft shown at the start is whole, so every box around it is empty
   given.forEach(s=>s.forEach(c=>st[c]=1));given.forEach(s=>s.forEach(c=>around(n,c).forEach(x=>{if(st[x]==-1)st[x]=0})));
   let top=1;
@@ -124,7 +125,7 @@ function kidSolve(n,rc,cc,given,maxT,one){const st=Array(n*n).fill(-1);
     let found=false;
     for(let i=0;i<n*n&&!found;i++){if(st[i]!=-1)continue;
       for(const v of[1,0]){const c=st.slice();c[i]=v;if(!lrPropagate(n,rc,cc,c,2,one).ok){st[i]=1-v;found=true;top=3;break}}}
-    if(!found)return-1}}
+    if(!found||++ifs>maxIf)return-1}}
 const posOf=(n,cells)=>({r:R_(cells[0],n),c:cells[0]%n,dir:cells.length>1&&cells[1]-cells[0]!=1?'v':'h'});
 
 function make(){
@@ -137,7 +138,7 @@ function make(){
       ships=layout(n,f);rc=Array(n).fill(0);cc=Array(n).fill(0);
       ships.flat().forEach(c=>{rc[R_(c,n)]++;cc[c%n]++});
       rev=[...ships].sort(()=>Math.random()-.5).slice(0,Math.min(f.length,d.r+extra));
-      found=kidSolve(n,rc,cc,rev,d.t[1],one)>=lo}
+      found=kidSolve(n,rc,cc,rev,d.t[1],one,d.w)>=lo}
     if(found)break}
   // the fleet: one entry per craft; one-box crafts each get their own look; pos = where the child parked it
   let kk=rnd(KINDS.length);
@@ -149,7 +150,7 @@ function make(){
   $('prev').disabled=lv==0;$('next').disabled=lv==L.length-1;
   Lab.msg(intro());draw()}
 const intro=()=>lv<2?'Numbers count the crafts in each row and column.':P.one?'Crafts never touch, not even at the corners.':
-  lv==4?'New! A big rocket fills 2 boxes. Numbers count boxes.':'Tap a long craft to turn it. Crafts never touch.';
+  lv==4?'New! A big rocket fills 2 boxes. Numbers count boxes.':lv==8?'New! A giant rocket fills 3 boxes.':'Tap a long craft to turn it. Crafts never touch.';
 
 // ---------- rules for the child's moves ----------
 const cellsOf=(len,p)=>Array.from({length:len},(_,i)=>p.dir=='h'?p.r*P.n+p.c+i:(p.r+i)*P.n+p.c);
@@ -266,21 +267,16 @@ function craftSVG(kind){const{R,C,Pg,Pa,Ln}=svgKit(100,4);let s='';
 // rotated a quarter turn, so its front sits on the top box
 function longSVG(len,u,dir){
   const g=G4,W=len*u+(len-1)*g,cx=i=>i*(u+g)+u/2,c=u/2,{f,R,C,Pg,Pa,Ln}=svgKit(u,Math.max(1,u*.04));let s='';
-  if(len==3){
-    // space station: blue solar panels on both ends, a gold body with a dish in the middle
-    s+=Ln(cx(0),c,cx(2),c,1.6);
-    [0,2].forEach(i=>{const x=cx(i);s+=R(x-u*.42,c-u*.36,u*.84,u*.72,u*.05,DEEP);
-      for(let k=1;k<4;k++)s+=Ln(x-u*.42+k*u*.21,c-u*.36,x-u*.42+k*u*.21,c+u*.36,.5,'#BFE0F5');s+=Ln(x-u*.42,c,x+u*.42,c,.5,'#BFE0F5')});
-    const m=cx(1);s+=R(m-u*.32,c-u*.32,u*.64,u*.64,u*.08,SUN)+Ln(m-u*.24,c-u*.13,m+u*.24,c-u*.13,.5,'#C9A13C')+Ln(m-u*.24,c+u*.13,m+u*.24,c+u*.13,.5,'#C9A13C');
-    s+=C(m,c,u*.21,HULL)+C(m,c,u*.1,LAV,.8)+Ln(m,c,m+u*.08,c-u*.38,1)+C(m+u*.08,c-u*.4,u*.055,PINK,.8);
-  }else{
-    // big rocket: pink nose at the front, a round window, blue fins and a little flame
+  {
+    // big rocket (2 boxes) or giant rocket (3): pink nose at the front, round windows, blue fins and a little flame
     const b0=W*.2,b1=W*.86,h=u*.26;
     s+=Pg([[W*.88,c-h*.5],[W*.995,c-h*.25],[W*.97,c],[W*.995,c+h*.25],[W*.88,c+h*.5]],APRICOT,.6)+Pg([[W*.88,c-h*.28],[W*.955,c],[W*.88,c+h*.28]],SUN,0);
     s+=Pg([[W*.62,c-h],[W*.8,c-h],[W*.9,c-u*.47],[W*.76,c-u*.45]],SKY)+Pg([[W*.62,c+h],[W*.8,c+h],[W*.9,c+u*.47],[W*.76,c+u*.45]],SKY);
     s+=R(b0,c-h,b1-b0,h*2,h*.6,HULL);
     s+=Pa('M'+f(b0+2)+' '+f(c-h)+' C'+f(W*.09)+' '+f(c-h)+' '+f(W*.02)+' '+f(c-h*.35)+' '+f(W*.015)+' '+f(c)+' C'+f(W*.02)+' '+f(c+h*.35)+' '+f(W*.09)+' '+f(c+h)+' '+f(b0+2)+' '+f(c+h)+' Z',PINK);
-    s+=R(W*.5,c-h,W*.05,h*2,0,LAV,.6)+C(W*.36,c,u*.12,GLASS,1.2)+C(W*.36-u*.03,c-u*.03,u*.03,'#fff',0);
+    s+=R(W*.5,c-h,W*.05,h*2,0,LAV,.6);
+    (len==3?[W*.3,W*.42]:[W*.36]).forEach(x=>s+=C(x,c,u*.12,GLASS,1.2)+C(x-u*.03,c-u*.03,u*.03,'#fff',0));
+    if(len==3)s+=R(W*.66,c-h,W*.03,h*2,0,PINK,.6);
   }
   const inner=dir=='v'?'<g transform="translate('+f(u)+',0) rotate(90)">'+s+'</g>':s;
   return '<svg viewBox="0 0 '+f(dir=='v'?u:W)+' '+f(dir=='v'?W:u)+'" aria-hidden="true">'+inner+'</svg>'}
