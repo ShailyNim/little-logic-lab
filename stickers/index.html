@@ -32,12 +32,12 @@
 // one section per game, in the same order and colours as the home page. Same stickers are stacked
 // with a little count, so a big collection stays tidy; empty spots hint that there is more to win.
 const GAMES=[
+  {id:'painter',name:'Pixel Painter',icon:'🎨',c:'lime',href:'../pixel-painter/'},
   {id:'bulbs',name:'Light the Bulbs',icon:'💡',c:'sun',href:'../light-the-bulbs/'},
   {id:'rovers',name:'Lost Rovers',icon:'🤖',c:'sky',href:'../lost-rovers/'},
   {id:'chips',name:'Number Chips',icon:'🔢',c:'lavender',href:'../number-chips/'},
   {id:'sudoku',name:'Sudoku',icon:'🧩',c:'pink',href:'../sudoku/'},
-  {id:'trails',name:'Star Trails',icon:'⭐',c:'mint',href:'../star-trails/'},
-  {id:'painter',name:'Pixel Painter',icon:'🎨',c:'lime',href:'../pixel-painter/'}];
+  {id:'trails',name:'Star Trails',icon:'⭐',c:'mint',href:'../star-trails/'}];
 let all=0;
 document.getElementById('games').innerHTML=GAMES.map(g=>{
   const s=Lab.game(g.id).stk||[];all+=s.length;

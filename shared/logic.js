@@ -140,9 +140,9 @@ const MOVES=[
   home:'Play "guess my animal": keep a list of animals it could still be, and cross them off as clues come.',
   demo:{in:'Number Chips',cols:2,cells:[E('','cage'),E('','cage')],
    steps:[[0,'2 3','cage x hl','Not sure yet: could be 2 or 3.'],[1,'3','cage mint','Later the other box turns out to be 3…'],[0,'2','cage mint','…so this one is 2.']]}}];
-const GAMES={bulbs:['Light the Bulbs','light-the-bulbs/','💡','sun'],rovers:['Lost Rovers','lost-rovers/','🤖','sky'],
-  chips:['Number Chips','number-chips/','🔢','lavender'],sudoku:['Sudoku','sudoku/','🧩','pink'],trails:['Star Trails','star-trails/','⭐','mint'],
-  painter:['Pixel Painter','pixel-painter/','🎨','lime']};
+const GAMES={painter:['Pixel Painter','pixel-painter/','🎨','lime'],
+  bulbs:['Light the Bulbs','light-the-bulbs/','💡','sun'],rovers:['Lost Rovers','lost-rovers/','🤖','sky'],
+  chips:['Number Chips','number-chips/','🔢','lavender'],sudoku:['Sudoku','sudoku/','🧩','pink'],trails:['Star Trails','star-trails/','⭐','mint']};
 
 // level from the evidence: needs enough chances before saying anything
 function level(s){

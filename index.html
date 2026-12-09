@@ -51,12 +51,12 @@
 </main>
 <script>
 const GAMES=[
+  {id:'painter',href:'pixel-painter/',   name:'Pixel Painter',   icon:'🎨', c:'lime'},
   {id:'bulbs',  href:'light-the-bulbs/', name:'Light the Bulbs', icon:'💡', c:'sun'},
   {id:'rovers', href:'lost-rovers/',     name:'Lost Rovers',     icon:'🤖', c:'sky'},
   {id:'chips',  href:'number-chips/',    name:'Number Chips',    icon:'🔢', c:'lavender'},
   {id:'sudoku', href:'sudoku/',          name:'Sudoku',          icon:'🧩', c:'pink'},
-  {id:'trails', href:'star-trails/',     name:'Star Trails',     icon:'⭐', c:'mint'},
-  {id:'painter',href:'pixel-painter/',   name:'Pixel Painter',   icon:'🎨', c:'lime'}
+  {id:'trails', href:'star-trails/',     name:'Star Trails',     icon:'⭐', c:'mint'}
 ];
 const T=document.getElementById('tiles');
 T.innerHTML=GAMES.map(g=>{
