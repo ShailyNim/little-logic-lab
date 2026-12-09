@@ -16,7 +16,9 @@ body{--accent:var(--lime);--on-accent:var(--on-lime)}
 .pp{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}
 .pp .play{overflow:hidden}
 .scr{max-width:100%;max-height:100%;overflow:auto;border-radius:var(--r-panel)}
-.side{flex:none;display:flex;flex-direction:column;gap:6px;min-height:0}
+.side{flex:0 1 auto;display:flex;flex-direction:column;gap:6px;min-height:0}
+.side .list{min-height:0}
+.pp .play{flex:1 1 0;min-height:150px}
 .zoom{position:absolute;top:4px;right:4px;z-index:2;height:36px;border:0;border-radius:var(--r-pill);background:var(--raised);color:var(--text);font:800 14px var(--font);padding:0 12px;box-shadow:0 1px 4px rgba(35,66,59,.25);cursor:pointer;display:none}
 .zoom.on{display:block}
 @media (min-width:700px) and (min-height:600px){.instr{font-size:15px}.list{font-size:14px;max-height:26vh}}
@@ -24,13 +26,16 @@ body{--accent:var(--lime);--on-accent:var(--on-lime)}
 /* phones: thinner edges so the picture gets the width */
 @media (max-width:600px){.screen{padding-left:6px;padding-right:6px}.board.tight{padding:3px}.pp{gap:6px}}
 /* a phone held sideways: the picture fills the left, everything else sits in a column on the right */
-@media (orientation:landscape) and (max-height:520px){
+@media (min-aspect-ratio:5/4) and (max-height:560px){
   .screen{max-width:none;display:grid;grid-template-columns:minmax(0,1fr) 250px;grid-template-rows:auto auto auto minmax(0,1fr) auto auto auto;column-gap:10px;row-gap:5px;
     padding:calc(6px + env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) 6px max(8px,env(safe-area-inset-left))}
   .hdr{grid-column:1/-1;min-height:40px}.hdr .home-btn{height:40px}
   .pp{display:contents}.play{grid-column:1;grid-row:2/-1}.side{grid-column:2;grid-row:4;min-height:0}
   #stk,.instr,.bar,.msg,.btns{grid-column:2}
-  .instr{font-size:12px;text-align:left;max-height:4.2em;overflow:auto}
+  #stk{display:none}
+  .instr{font-size:12px;text-align:left;max-height:2.8em;overflow:auto;grid-row:2}
+  .side{grid-row:3/5}.side .pal{flex:none}.pp .play{min-height:0}
+  .bar{grid-row:5}.msg{grid-row:6}.btns{grid-row:7}
   .side .list{flex:1;max-height:none}.pal{gap:6px}.sw{width:34px;height:34px}
   .msg{font-size:13px;line-height:17px;min-height:17px}
   .btns{gap:5px}.btns .btn{min-width:40px;height:40px;padding:0 8px}.btns .btn.main{max-width:none}.pl{display:none}
@@ -181,6 +186,7 @@ const g0=Lab.game(GID),done=g0.done||(g0.done=[]);
 try{JSON.parse(localStorage.getItem('sp-done-v9')||'[]').forEach(i=>{if(!done.includes(i))done.push(i)});Lab.save()}catch(e){}
 let lv=Math.min(S.length-1,g0.level||0),P=null,area={w:300,h:300};
 
+const SIDE='(min-aspect-ratio:5/4) and (max-height:560px)';   // short, wide screens (a phone held sideways) get the side-by-side layout
 // ---------- one picture ----------
 function go(i){lv=i;const s=S[i],R=s.t=='r';
   P={s,R,all:0,big:0,tipped:0,filled:{},els:{},H:{},chipEls:[],sel:Object.keys(s.p)[0],again:0,won:0,zones:[]};
@@ -249,9 +255,11 @@ function buildPalette(){const{s}=P,pal=$('pal');pal.innerHTML='';
 // fit the board to the space: boxes as big as fit (up to 64px), never smaller than 20px (18px on a sideways phone); wider pictures scroll
 function size(){if(!P)return;const{s,R}=P,bd=$('bd'),scr=$('scr');
   if(R){const v=bd.firstChild,w=Math.max(200,Math.min(area.w-8,area.h-8)-(innerWidth<600?6:10));v.style.width=v.style.height=w+'px'}
-  else{const n=s.T[0].length,m=s.T.length,v=Math.floor(Math.min((area.w-12-20)/n,(area.h-12-18)/m));const lo=matchMedia('(orientation:landscape) and (max-height:520px)').matches?18:20;   // sideways phones: slightly smaller boxes let 27-column pictures fit
+  else{const n=s.T[0].length,m=s.T.length,v=Math.floor(Math.min((area.w-12-20)/n,(area.h-12-18)/m));const lo=matchMedia(SIDE).matches?18:20;   // sideways phones: slightly smaller boxes let 27-column pictures fit
     P.big=v<lo;$('g').style.setProperty('--s',(P.all?Math.max(6,v):Math.max(lo,Math.min(64,v)))+'px');place()}
-  if(P.big&&!P.tipped&&!P.won&&innerWidth<600&&innerHeight>innerWidth){P.tipped=1;Lab.msg('📱 Turn your phone sideways for a bigger picture.')}
+  const TIP='📱 Turn your phone sideways for a bigger picture.';
+  if(P.big&&!P.tipped&&!P.won&&innerWidth<600&&innerHeight>innerWidth){P.tipped=1;Lab.msg(TIP)}
+  else if(innerWidth>innerHeight&&$('msg').textContent==TIP)Lab.msg('');
   const z=$('zoom');z.classList.toggle('on',!R&&P.big&&!P.won);z.textContent=P.all?'🔍 Bigger':'👀 See all';
   // a board too big for the screen scrolls; then a finger drag scrolls and taps paint
   bd.style.touchAction=scr.scrollWidth>scr.clientWidth+2||scr.scrollHeight>scr.clientHeight+2?'pan-x pan-y':'none'}
