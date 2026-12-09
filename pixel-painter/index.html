@@ -20,7 +20,21 @@ body{--accent:var(--lime);--on-accent:var(--on-lime)}
 .zoom{position:absolute;top:4px;right:4px;z-index:2;height:36px;border:0;border-radius:var(--r-pill);background:var(--raised);color:var(--text);font:800 14px var(--font);padding:0 12px;box-shadow:0 1px 4px rgba(35,66,59,.25);cursor:pointer;display:none}
 .zoom.on{display:block}
 @media (min-width:700px) and (min-height:600px){.instr{font-size:15px}.list{font-size:14px;max-height:26vh}}
-@media (min-width:700px) and (min-aspect-ratio:1/1){.pp{flex-direction:row}.side{width:280px}.side .list{flex:1;max-height:none}}
+@media (min-width:700px) and (min-aspect-ratio:1/1){.screen{max-width:1100px}.pp{flex-direction:row}.side{width:280px}.side .list{flex:1;max-height:none}}
+/* phones: thinner edges so the picture gets the width */
+@media (max-width:600px){.screen{padding-left:6px;padding-right:6px}.board.tight{padding:3px}.pp{gap:6px}}
+/* a phone held sideways: the picture fills the left, everything else sits in a column on the right */
+@media (orientation:landscape) and (max-height:520px){
+  .screen{max-width:none;display:grid;grid-template-columns:minmax(0,1fr) 250px;grid-template-rows:auto auto auto minmax(0,1fr) auto auto auto;column-gap:10px;row-gap:5px;
+    padding:calc(6px + env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) 6px max(8px,env(safe-area-inset-left))}
+  .hdr{grid-column:1/-1;min-height:40px}.hdr .home-btn{height:40px}
+  .pp{display:contents}.play{grid-column:1;grid-row:2/-1}.side{grid-column:2;grid-row:4;min-height:0}
+  #stk,.instr,.bar,.msg,.btns{grid-column:2}
+  .instr{font-size:12px;text-align:left;max-height:4.2em;overflow:auto}
+  .side .list{flex:1;max-height:none}.pal{gap:6px}.sw{width:34px;height:34px}
+  .msg{font-size:13px;line-height:17px;min-height:17px}
+  .btns{gap:5px}.btns .btn{min-width:40px;height:40px;padding:0 8px}.btns .btn.main{max-width:none}.pl{display:none}
+  body::after{height:0}}
 /* rows/columns grid */
 #g{display:grid;gap:0}
 #g .lab{display:flex;align-items:center;justify-content:center;font-weight:800;color:var(--text-soft);font-size:max(9px,calc(var(--s)*.34));transition:background .2s}
@@ -35,7 +49,8 @@ body{--accent:var(--lime);--on-accent:var(--on-lime)}
 .cell.hint,.w.hint{outline:3px dashed var(--text);outline-offset:-5px;animation:pulse .6s 4}
 /* ring/sector grid */
 .w{fill:var(--raised);cursor:pointer;transition:fill .25s}
-.rl{font-weight:800;font-size:15px;fill:var(--text-soft)}.rn{font-size:12px}
+.rl{font-weight:800;font-size:15px;fill:var(--text-soft)}.rn{font-size:12px}.rl.lt{font-size:12.5px}
+.band{stroke:var(--raised);opacity:.8}
 #bd svg{display:block}
 #g,#bd svg{user-select:none;-webkit-user-select:none}
 .pop{animation:pp-pop .3s}@keyframes pp-pop{50%{transform:scale(1.12)}}
@@ -50,7 +65,7 @@ body{--accent:var(--lime);--on-accent:var(--on-lime)}
 .list{background:var(--panel);border-radius:var(--r-panel);padding:6px 8px;overflow:auto;max-height:19vh;font-size:13px;font-weight:700}
 .list .row{display:flex;gap:8px;margin:4px 0;align-items:flex-start}
 .list .dot{width:18px;height:18px;border-radius:50%;flex:none;margin-top:3px}
-.list .cp{display:inline-block;background:var(--raised);border-radius:10px;padding:1px 7px;margin:2px 3px 2px 0;border:1px solid var(--line)}
+.list .cp{cursor:pointer;display:inline-block;background:var(--raised);border-radius:10px;padding:1px 7px;margin:2px 3px 2px 0;border:1px solid var(--line)}
 .list .cp.done{opacity:.4;text-decoration:line-through}
 .list .cp.hint{box-shadow:0 0 0 3px var(--ring)}
 .loop{background:var(--sun-t);border-radius:12px;padding:6px 10px;margin:2px 0 6px;font-weight:700}.b1{color:#2a6fd6}.b2{color:#C2650A}
@@ -94,7 +109,7 @@ body{--accent:var(--lime);--on-accent:var(--on-lime)}
     <button class="btn icon" id="prev" aria-label="Previous picture">◀</button>
     <button class="btn icon" id="hint" aria-label="Hint">💡</button>
     <button class="btn icon" id="reset" aria-label="Start again">↺</button>
-    <button class="btn main" id="pics">🖼️ Pictures</button>
+    <button class="btn main" id="pics" aria-label="Pick a picture">🖼️<span class="pl"> Pictures</span></button>
     <button class="btn icon" id="next" aria-label="Next picture">▶</button>
   </div>
 </main>
@@ -168,7 +183,7 @@ let lv=Math.min(S.length-1,g0.level||0),P=null,area={w:300,h:300};
 
 // ---------- one picture ----------
 function go(i){lv=i;const s=S[i],R=s.t=='r';
-  P={s,R,all:0,big:0,filled:{},els:{},H:{},chipEls:[],sel:Object.keys(s.p)[0],again:0,won:0,zones:[]};
+  P={s,R,all:0,big:0,tipped:0,filled:{},els:{},H:{},chipEls:[],sel:Object.keys(s.p)[0],again:0,won:0,zones:[]};
   Lab.setLevel(GID,i);Lab.hideWin();Lab.puzzleStart(GID);
   $('lv').textContent='Picture '+(i+1)+' of '+S.length+(done.includes(i)?' · '+s.n:'');
   $('prev').disabled=i==0;$('next').disabled=i==S.length-1;
@@ -198,8 +213,15 @@ function buildList(){const{s,R}=P;
   const list=$('list');list.innerHTML='';P.lb=null;
   if(s.rp){P.lb=el('div','loop','🔁 <b>Loop:</b> the <b class="b1">blue</b> block is done again in the <b class="b2">orange</b> block'+(s.rp.n>2?'s':'')+'.');list.append(P.lb)}
   Object.keys(s.p).forEach(k=>{const row=el('div','row','<span class="dot" style="background:'+s.p[k][1]+'"></span>'),b=el('div','');b.append(el('b','',s.p[k][0]+': '));
-    chips[k].forEach(ch=>{const c=el('span','cp',ch.t);P.chipEls.push([c,ch.ids,k]);b.append(c)});row.append(b);list.append(row)})}
+    chips[k].forEach(ch=>{const c=el('span','cp',ch.t);c.onclick=()=>show(ch.ids,k);P.chipEls.push([c,ch.ids,k]);b.append(c)});row.append(b);list.append(row)})}
 // the board: a rows/columns grid, or a round ring/sector grid
+function show(ids,k){if(!P||P.won)return;
+  const b=[...$('pal').children].find(x=>x.getAttribute('aria-label')==P.s.p[k][0]);if(b)b.click();
+  const es=ids.map(id=>P.els[id]).filter(Boolean),scr=$('scr'),sb=scr.getBoundingClientRect();if(!es.length)return;
+  if(scr.scrollWidth>scr.clientWidth+2||scr.scrollHeight>scr.clientHeight+2){const r=es.map(e=>e.getBoundingClientRect()),x0=Math.min(...r.map(q=>q.left)),x1=Math.max(...r.map(q=>q.right)),y0=Math.min(...r.map(q=>q.top)),y1=Math.max(...r.map(q=>q.bottom));
+    scr.scrollBy({left:(x0+x1)/2-(sb.left+sb.width/2),top:(y0+y1)/2-(sb.top+sb.height/2),behavior:Lab.reduced()?'auto':'smooth'})}
+  clearTimeout(P.showT);document.querySelectorAll('.cell.hint,.w.hint').forEach(e=>e.classList.remove('hint'));es.forEach(e=>e.classList.add('hint'));
+  P.showT=setTimeout(()=>es.forEach(e=>e.classList.remove('hint')),2400)}
 function buildBoard(){const{s,R,els,H}=P,bd=$('bd');bd.innerHTML='';bd.style.position='relative';
   const rpc=c=>{if(!s.rp||c<s.rp.c)return'';const k=Math.floor((c-s.rp.c)/s.rp.o);return k<s.rp.n&&(c-s.rp.c)%s.rp.o<s.rp.w?(k?' rp2':' rp1'):''};
   if(!R){const n=s.T[0].length,m=s.T.length,g=el('div','');g.id='g';g.style.gridTemplateColumns='20px repeat('+n+',var(--s))';
@@ -210,20 +232,26 @@ function buildBoard(){const{s,R,els,H}=P,bd=$('bd');bd.innerHTML='';bd.style.pos
     bd.append(g);
     // loop pictures: a dotted frame round the block in the list (blue) and each block it repeats in (orange)
     if(s.rp)P.zones=Array.from({length:s.rp.n},(_,k)=>[s.rp.c+k*s.rp.o,k?'#d9770f':'#2a6fd6']).map(([c0,col])=>{const z=el('div','zone');z.style.borderColor=col;bd.append(z);return[z,c0]})}
-  else{const n=s.T[0].length,m=s.T.length,NS='http://www.w3.org/2000/svg',cx=210,cy=170,R0=28,RO=140,th=(RO-R0)/m;
-    bd.innerHTML='<svg viewBox="42 0 336 340"></svg>';const v=bd.firstChild;
+  else{const n=s.T[0].length,m=s.T.length,NS='http://www.w3.org/2000/svg',cx=170,cy=170,R0=28,RO=152,RB=169;
+    // rings get thinner going out, so the inner boxes (the shortest ones) are deeper and easier to tap; the centre stays the same size
+    const wt=Array.from({length:m},(_,r)=>m<2?1:1.4-.6*r/(m-1)),tot=wt.reduce((a,b)=>a+b,0),rr=[R0];wt.forEach(w=>rr.push(rr[rr.length-1]+w/tot*(RO-R0)));
+    bd.innerHTML='<svg viewBox="0 0 340 340"></svg>';const v=bd.firstChild;
     const mk=(t,at)=>{const e=document.createElementNS(NS,t);for(const k in at)e.setAttribute(k,at[k]);v.append(e);return e};
-    for(let r=0;r<m;r++)for(let c=0;c<n;c++){const e=mk('path',{d:wedge(cx,cy,R0+r*th,R0+(r+1)*th,c,n),class:'w',stroke:'#fff','stroke-width':1.5});e.dataset.id=r+'-'+c;els[r+'-'+c]=e}
-    for(let c=0;c<n;c++){const a=(c+.5)*2*Math.PI/n,t=mk('text',{x:cx+(RO+16)*Math.sin(a),y:cy-(RO+16)*Math.cos(a)+5,'text-anchor':'middle',class:'rl'});t.textContent=L[c];H['c'+c]=t}
-    for(let r=0;r<m;r++){const y=cy-R0-(r+.5)*th;mk('circle',{cx,cy:y,r:8.5,fill:'#fff',stroke:'#b9d3ca','pointer-events':'none'});const t=mk('text',{x:cx,y:y+4,'text-anchor':'middle',class:'rl rn','pointer-events':'none'});t.textContent=r+1;H['r'+r]=t}}}
+    for(let r=0;r<m;r++)for(let c=0;c<n;c++){const e=mk('path',{d:wedge(cx,cy,rr[r],rr[r+1],c,n),class:'w',stroke:'#fff','stroke-width':1.5});e.dataset.id=r+'-'+c;els[r+'-'+c]=e}
+    // the letters sit on a thin band round the edge instead of outside the circle
+    mk('circle',{cx,cy,r:(RO+RB)/2,fill:'none',class:'band','stroke-width':RB-RO,'pointer-events':'none'});
+    for(let c=0;c<n;c++){const a=(c+.5)*2*Math.PI/n,lr=(RO+RB)/2,t=mk('text',{x:cx+lr*Math.sin(a),y:cy-lr*Math.cos(a)+4.5,'text-anchor':'middle',class:'rl lt','pointer-events':'none'});t.textContent=L[c];H['c'+c]=t}
+    for(let r=0;r<m;r++){const y=cy-(rr[r]+rr[r+1])/2;mk('circle',{cx,cy:y,r:8.5,fill:'#fff',stroke:'#b9d3ca','pointer-events':'none'});const t=mk('text',{x:cx,y:y+4,'text-anchor':'middle',class:'rl rn','pointer-events':'none'});t.textContent=r+1;H['r'+r]=t}}}
 function buildPalette(){const{s}=P,pal=$('pal');pal.innerHTML='';
   const pick=(k,b)=>{P.sel=k;pal.querySelectorAll('.sw').forEach(x=>x.classList.remove('sel'));b.classList.add('sel')};
   Object.keys(s.p).forEach(k=>{const b=el('button','sw'+(k==P.sel?' sel':''));b.style.background=s.p[k][1];b.setAttribute('aria-label',s.p[k][0]);b.onclick=()=>pick(k,b);pal.append(b)});
   const er=el('button','sw er','🧽');er.setAttribute('aria-label','Eraser');er.onclick=()=>pick('erase',er);pal.append(er)}
-// fit the board to the space: boxes as big as fit (up to 64px), never smaller than 22px (wide pictures then scroll)
+// fit the board to the space: boxes as big as fit (up to 64px), never smaller than 20px (18px on a sideways phone); wider pictures scroll
 function size(){if(!P)return;const{s,R}=P,bd=$('bd'),scr=$('scr');
-  if(R){const v=bd.firstChild,w=Math.max(200,Math.min(area.w-12,(area.h-12)*336/340));v.style.width=w+'px';v.style.height=w*340/336+'px'}
-  else{const n=s.T[0].length,m=s.T.length,v=Math.floor(Math.min((area.w-12-20)/n,(area.h-12-18)/m));P.big=v<20;$('g').style.setProperty('--s',(P.all?Math.max(6,v):Math.max(20,Math.min(64,v)))+'px');place()}
+  if(R){const v=bd.firstChild,w=Math.max(200,Math.min(area.w-8,area.h-8)-(innerWidth<600?6:10));v.style.width=v.style.height=w+'px'}
+  else{const n=s.T[0].length,m=s.T.length,v=Math.floor(Math.min((area.w-12-20)/n,(area.h-12-18)/m));const lo=matchMedia('(orientation:landscape) and (max-height:520px)').matches?18:20;   // sideways phones: slightly smaller boxes let 27-column pictures fit
+    P.big=v<lo;$('g').style.setProperty('--s',(P.all?Math.max(6,v):Math.max(lo,Math.min(64,v)))+'px');place()}
+  if(P.big&&!P.tipped&&!P.won&&innerWidth<600&&innerHeight>innerWidth){P.tipped=1;Lab.msg('📱 Turn your phone sideways for a bigger picture.')}
   const z=$('zoom');z.classList.toggle('on',!R&&P.big&&!P.won);z.textContent=P.all?'🔍 Bigger':'👀 See all';
   // a board too big for the screen scrolls; then a finger drag scrolls and taps paint
   bd.style.touchAction=scr.scrollWidth>scr.clientWidth+2||scr.scrollHeight>scr.clientHeight+2?'pan-x pan-y':'none'}
