@@ -9,6 +9,8 @@
 <script src="../shared/lab.js"></script>
 <style>
 body{--accent:var(--lime);--on-accent:var(--on-lime)}
+/* phones: the extra 📚 button in the header leaves a little less room for the title */
+@media (max-width:420px){.hdr h1{font-size:16px}.hdr .home-btn{padding:0 10px 0 8px;font-size:16px}}
 .instr{margin:0;font-size:13px;font-weight:700;line-height:1.35;text-align:center;flex:none;color:var(--text)}
 /* the picture area and the colour list: one above the other on phones, side by side on wide screens */
 .pp{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}
@@ -60,6 +62,22 @@ body{--accent:var(--lime);--on-accent:var(--on-lime)}
 .gal button.now{border-color:var(--ring)}
 .gal .thumb{height:56px;display:grid;place-items:center;margin-bottom:4px}
 .gal .thumb svg{width:56px;height:56px}
+/* the picture library: finished pictures in frames, tap one to see it big */
+.lib-card{max-width:620px;max-height:92vh;overflow:auto}
+.lib-n{margin:0 0 6px;font-size:15px;font-weight:700;color:var(--text-soft)}
+.lib{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:12px;margin:10px 0}
+.fr{background:var(--raised);border:0;border-radius:var(--r-cell);padding:8px 8px 6px;cursor:pointer;color:var(--text);font:800 14px var(--font);
+  box-shadow:inset 0 0 0 5px var(--accent),0 3px 0 var(--line)}
+.fr .pic{aspect-ratio:1;display:grid;place-items:center;background:#fff;border-radius:8px;margin:5px 5px 6px;padding:6px}
+.fr .pic svg,.big .pic svg{width:100%;height:100%}
+.fr small{display:block;font-size:12px;font-weight:700;color:var(--text-soft)}
+.fr:focus-visible{outline:3px solid var(--ring);outline-offset:2px}
+.lib-empty{padding:26px 8px;font-size:16px;font-weight:700;color:var(--text-soft)}
+.lib-empty span{display:block;font-size:46px;margin-bottom:6px}
+.big{max-width:min(520px,94vw)}
+.big .pic{width:min(76vw,52vh,420px);aspect-ratio:1;margin:4px auto 10px;background:#fff;border-radius:var(--r-panel);padding:12px;box-shadow:inset 0 0 0 6px var(--accent)}
+.big h2{margin:0}.big p{margin:2px 0 0;font-weight:700;color:var(--text-soft)}
+.vrow{display:flex;align-items:center;justify-content:space-between;gap:8px}.vrow>div{flex:1;min-width:0}.vrow .btn{flex:none}
 :root.dim .cell,:root.dim .w{filter:brightness(.95)}
 </style>
 </head><body>
@@ -80,7 +98,11 @@ body{--accent:var(--lime);--on-accent:var(--on-lime)}
     <button class="btn icon" id="next" aria-label="Next picture">▶</button>
   </div>
 </main>
-<div class="win-ov" id="gal" role="dialog" aria-modal="true"><div class="win-card gal-card"><h2>My pictures</h2><div class="gal" id="galG"></div>
+<div class="win-ov" id="lib" role="dialog" aria-modal="true" aria-label="My picture library"><div class="win-card lib-card"><h2>📚 My picture library</h2><p class="lib-n" id="libN"></p><div class="lib" id="libG"></div>
+  <div class="win-btns"><button class="btn main" id="libX">Close</button></div></div></div>
+<div class="win-ov" id="view" role="dialog" aria-modal="true"><div class="win-card big"><div class="pic" id="vPic"></div><div class="vrow"><button class="btn icon" id="vPrev" aria-label="Previous picture">◀</button><div><h2 id="vName"></h2><p id="vWhen"></p></div><button class="btn icon" id="vNext" aria-label="Next picture">▶</button></div>
+  <div class="win-btns"><button class="btn" id="vPaint">🎨 Paint again</button><button class="btn main" id="vX">Close</button></div></div></div>
+<div class="win-ov" id="gal" role="dialog" aria-modal="true"><div class="win-card gal-card"><h2>Pick a picture</h2><div class="gal" id="galG"></div>
   <div class="win-btns"><button class="btn main" id="galX">Close</button></div></div></div>
 <script>
 // Pixel Painter: find each box in the list and paint it, and a secret picture appears. Teaches coordinates
@@ -228,7 +250,7 @@ function upd(){const{s,cells,filled,chipEls}=P;let newly=0;
     if(s.gh)cells.filter(x=>x.c-s.rp.c>=s.rp.o&&(x.c-s.rp.c)%s.rp.o<s.rp.w).forEach(x=>{const e=P.els[x.id];if(!filled[x.id]){e.style.outline='3px dashed '+s.p[x.ch][1];e.style.outlineOffset='-5px'}})}
   const good=cells.filter(ok).length;$('barI').style.width=good/cells.length*100+'%';
   if(good==cells.length&&Object.keys(filled).length==cells.length)win()}
-function win(){if(P.won)return;P.won=1;P.all=1;size();const i=lv,s=P.s;if(!done.includes(i)){done.push(i);Lab.save()}
+function win(){if(P.won)return;P.won=1;P.all=1;size();const i=lv,s=P.s;if(!done.includes(i))done.push(i);const wh=g0.when||(g0.when={});if(!wh[i])wh[i]=Lab.today();Lab.save();
   $('lv').textContent='Picture '+(i+1)+' of '+S.length+' · '+s.n;Lab.msg('🎉 '+s.n+'!');
   // a moment to see the finished picture before the card comes up
   setTimeout(()=>Lab.win({game:GID,hero:EMO[i],sticker:EMO[i],title:s.n+'!',lesson:s.w||'You found the secret picture.',
@@ -251,6 +273,29 @@ $('pics').onclick=()=>{$('galG').innerHTML='';S.forEach((s,i)=>{const d=done.inc
 $('galX').onclick=()=>$('gal').classList.remove('on');
 $('gal').onclick=e=>{if(e.target==$('gal'))$('gal').classList.remove('on')};
 $('zoom').onclick=()=>{P.all=!P.all;Lab.sfx('tap');size();$('scr').scrollTo(0,0)};
+// ---------- the picture library ----------
+const big=svg=>svg.replace(/ width="64" height="64"/,'');   // thumbnails scale up cleanly once their fixed size is dropped
+const when=(i,short)=>{const d=(g0.when||{})[i];if(!d)return'';const t=new Date(d+'T12:00');return'Finished '+t.toLocaleDateString(undefined,{day:'numeric',month:short?'short':'long'})};
+const order=()=>S.map((s,i)=>i).filter(i=>done.includes(i));
+function library(){const g=$('libG'),o=order();g.innerHTML='';
+  $('libN').textContent=o.length?o.length+' of '+S.length+' pictures painted':'';
+  if(!o.length)g.innerHTML='<div class="lib-empty" style="grid-column:1/-1"><span>🖼️</span>Finish a picture and it will hang here.</div>';
+  o.forEach(i=>{const b=el('button','fr','<div class="pic">'+big(thumb(S[i],1))+'</div>'+S[i].n+'<small>'+(when(i,1)||'&nbsp;')+'</small>');
+    b.setAttribute('aria-label',S[i].n);b.onclick=()=>view(i);g.append(b)});
+  $('lib').classList.add('on');setTimeout(()=>$('libX').focus({preventScroll:true}),50)}
+let vi=0;
+function view(i){vi=i;const o=order(),k=o.indexOf(i);$('vPic').innerHTML=big(thumb(S[i],1));$('vName').textContent=S[i].n;$('vWhen').textContent=when(i)||'Picture '+(i+1);
+  $('vPrev').disabled=k<=0;$('vNext').disabled=k>=o.length-1;$('view').classList.add('on')}
+$('vPrev').onclick=()=>{const o=order();view(o[Math.max(0,o.indexOf(vi)-1)])};
+$('vNext').onclick=()=>{const o=order();view(o[Math.min(o.length-1,o.indexOf(vi)+1)])};
+$('vX').onclick=()=>$('view').classList.remove('on');
+$('vPaint').onclick=()=>{$('view').classList.remove('on');$('lib').classList.remove('on');go(vi)};
+$('libX').onclick=()=>$('lib').classList.remove('on');
+['lib','view'].forEach(id=>$(id).onclick=e=>{if(e.target==$(id))$(id).classList.remove('on')});
+addEventListener('keydown',e=>{if(!$('view').classList.contains('on'))return;if(e.key=='ArrowLeft')$('vPrev').click();if(e.key=='ArrowRight')$('vNext').click();if(e.key=='Escape')$('vX').click()});
+// the library button sits in the header, before ❓ and 🔊
+{const b=el('button','round small','📚');b.id='libBtn';b.setAttribute('aria-label','My picture library');b.onclick=library;
+  const h=document.querySelector('.hdr');h.insertBefore(b,$('helpBtn'))}
 Lab.fit($('play'),(w,h)=>{area={w,h};size()});
 go(lv);
 </script>
