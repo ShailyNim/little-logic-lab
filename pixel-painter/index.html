@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#DCEBE6">
+<title>Pixel Painter · Little Logic Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../shared/lab.css">
+<script src="../shared/lab.js"></script>
+<style>
+body{--accent:var(--lime);--on-accent:var(--on-lime)}
+.instr{margin:0;font-size:14px;font-weight:700;line-height:1.35;text-align:center;flex:none;color:var(--text)}
+/* the picture area and the colour list: one above the other on phones, side by side on wide screens */
+.pp{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}
+.pp .play{overflow:hidden}
+.scr{max-width:100%;max-height:100%;overflow:auto;border-radius:var(--r-panel)}
+.side{flex:none;display:flex;flex-direction:column;gap:6px;min-height:0}
+@media (min-width:700px) and (min-aspect-ratio:1/1){.pp{flex-direction:row}.side{width:280px}.side .list{flex:1;max-height:none}}
+/* rows/columns grid */
+#g{display:grid;gap:0}
+#g .lab{display:flex;align-items:center;justify-content:center;font-weight:800;color:var(--text-soft);font-size:max(11px,calc(var(--s)*.34));transition:background .2s}
+#g .lab.ch{height:22px}
+#g .cell{width:var(--s);height:var(--s);background:var(--raised);border:1px solid var(--line);cursor:pointer;transition:background .25s}
+#g .cell.mid{border-right:3px dashed var(--nudge)}
+#g .cell.rpd{border-left:3px dashed #E08A24}
+#g .lab.rp1{background:var(--sky-t)}#g .lab.rp2{background:var(--apricot-t)}
+#g .lab.pulse{animation:pulse .6s 4}
+.zone{position:absolute;border:4px dotted;box-sizing:border-box;pointer-events:none;z-index:1}
+.cell.hint,.w.hint{outline:3px dashed var(--text);outline-offset:-5px;animation:pulse .6s 4}
+/* ring/sector grid */
+.w{fill:var(--raised);cursor:pointer;transition:fill .25s}
+.rl{font-weight:800;font-size:15px;fill:var(--text-soft)}.rn{font-size:12px}
+#bd svg{display:block}
+#g,#bd svg{user-select:none;-webkit-user-select:none}
+.pop{animation:pp-pop .3s}@keyframes pp-pop{50%{transform:scale(1.12)}}
+@keyframes pulse{50%{transform:scale(1.2)}}
+/* colour swatches */
+.pal{display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap}
+.sw{width:44px;height:44px;border-radius:50%;border:4px solid var(--raised);box-shadow:0 0 0 3px var(--line);cursor:pointer;padding:0}
+.sw.sel{box-shadow:0 0 0 4px var(--ring)}
+.sw.er{background:var(--raised);font-size:22px;display:grid;place-items:center}
+.sw:focus-visible{outline:3px solid var(--ring);outline-offset:3px}
+/* the colour list */
+.list{background:var(--panel);border-radius:var(--r-panel);padding:8px 10px;overflow:auto;max-height:26vh;font-size:14px;font-weight:700}
+.list .row{display:flex;gap:8px;margin:4px 0;align-items:flex-start}
+.list .dot{width:18px;height:18px;border-radius:50%;flex:none;margin-top:3px}
+.list .cp{display:inline-block;background:var(--raised);border-radius:10px;padding:2px 9px;margin:2px 4px 2px 0;border:1px solid var(--line)}
+.list .cp.done{opacity:.4;text-decoration:line-through}
+.list .cp.hint{box-shadow:0 0 0 3px var(--ring)}
+.loop{background:var(--sun-t);border-radius:12px;padding:6px 10px;margin:2px 0 6px;font-weight:700}.b1{color:#2a6fd6}.b2{color:#C2650A}
+.bar{height:8px;border-radius:6px;background:var(--panel);overflow:hidden;flex:none}.bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}
+/* the picture gallery */
+.gal-card{max-width:560px;max-height:90vh;overflow:auto}
+.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;margin:10px 0}
+.gal button{background:var(--panel);border:3px solid transparent;border-radius:var(--r-cell);padding:8px 4px;cursor:pointer;font:700 13px var(--font);color:var(--text)}
+.gal button.now{border-color:var(--ring)}
+.gal .thumb{height:56px;display:grid;place-items:center;margin-bottom:4px}
+.gal .thumb svg{width:56px;height:56px}
+:root.dim .cell,:root.dim .w{filter:brightness(.95)}
+</style>
+</head><body>
+<main class="screen">
+  <header class="hdr"><a class="home-btn" href="../index.html"><span aria-hidden="true">🏠</span> Home</a><div class="ttl"><h1>Pixel Painter</h1><span class="lvl" id="lv"></span></div></header>
+  <p class="instr" id="ins"></p>
+  <div class="pp">
+    <div class="play" id="play"><div class="scr" id="scr"><div class="board" id="bd"></div></div></div>
+    <div class="side"><div class="pal" id="pal"></div><div class="list" id="list"></div></div>
+  </div>
+  <div class="bar"><i id="barI"></i></div>
+  <div class="msg" id="msg" aria-live="polite"></div>
+  <div class="btns">
+    <button class="btn icon" id="prev" aria-label="Previous picture">◀</button>
+    <button class="btn icon" id="hint" aria-label="Hint">💡</button>
+    <button class="btn icon" id="reset" aria-label="Start again">↺</button>
+    <button class="btn main" id="pics">🖼️ Pictures</button>
+    <button class="btn icon" id="next" aria-label="Next picture">▶</button>
+  </div>
+</main>
+<div class="win-ov" id="gal" role="dialog" aria-modal="true"><div class="win-card gal-card"><h2>My pictures</h2><div class="gal" id="galG"></div>
+  <div class="win-btns"><button class="btn main" id="galX">Close</button></div></div></div>
+<script>
+// Pixel Painter: find each box in the list and paint it, and a secret picture appears. Teaches coordinates
+// (columns and rows, then rings and sectors), reading a list, ranges, mirror symmetry and repeating patterns.
+// The 30 pictures and their helpers below come unchanged from the original stand-alone game.
+const L=Array.from({length:60},(_,i)=>i<26?String.fromCharCode(65+i):String.fromCharCode(64+Math.floor(i/26))+String.fromCharCode(65+i%26));
+const RED=['Red','#e0566a'],YEL=['Yellow','#f5c33b'],ORA=['Orange','#f08a24'],GRN=['Green','#2fa35e'],PNK=['Pink','#ee7bb7'],BLU=['Blue','#3b82f6'],BRN=['Brown','#8d5a3b'],GRY=['Grey','#8a96a3'],TEAL=['Teal','#1e8c8c'];
+const sym=a=>a.map(r=>r+[...r].reverse().join('')),rep=(p,n)=>p.repeat(Math.ceil(n/p.length)).slice(0,n);
+/* t: g = rows/columns grid, r = ring/sector grid. m: l = list every cell, r = short-cuts by row/ring, c = short-cuts by column.
+   h / k: the list shows only the first h columns / k sectors. sh+g: Shift It (list shows the start, child fills the moved picture). */
+const tile=(u,n)=>u.map(r=>r.repeat(n)),symo=a=>a.map(r=>r+[...r].slice(0,-1).reverse().join('')),
+dm=(n,cs)=>Array.from({length:2*n+1},(_,y)=>[...Array(2*n+1)].map((_,x)=>{const d=Math.abs(x-n)+Math.abs(y-n);return d>n?'.':cs[Math.min(cs.length-1,Math.floor((n-d)/2))]}).join('')),
+fl=()=>Array.from({length:9},(_,y)=>[...Array(9)].map((_,x)=>{const a=Math.abs(x-4),b=Math.abs(y-4),e=Math.max(a,b),d=a+b;return d==0?'r':e==1?'y':(a==0||b==0)?'b':(a==2&&b==2)?'y':d==3&&e==2?'g':'.'}).join(''));
+const wv=()=>Array.from({length:9},(_,y)=>Array.from({length:12},(_,x)=>{const c=4+Math.round(3*Math.sin(2*Math.PI*(x+1)/12));return y==c?'y':y==c-1?'b':y==c+1?'r':'.'}).join('')),
+ro=()=>Array.from({length:9},(_,y)=>[...Array(9)].map((_,x)=>{const a=Math.abs(x-4),b=Math.abs(y-4),e=Math.max(a,b),d=a+b;return d==0?'r':e==1?'y':(a==2&&b==2)?'r':e==2?'t':((a==0||b==0)&&e==3)?'y':(d==4&&e==3)?'t':((a==0||b==0)&&e==4)?'t':'.'}).join(''));
+const S=[
+{n:'Tree',t:'g',m:'l',p:{g:GRN},a:['.gg.','gggg','.gg.','.gg.'],i:'Pick a colour, then tap or drag over the cells in the list. Wrong colour? Paint over it, or use the eraser. Letters run across, numbers run down: B1 is column B, row 1.'},
+{n:'Star',t:'g',m:'l',p:{y:YEL},a:['..y..','yyyyy','.yyy.','.y.y.','y...y'],i:'Same again, on a bigger grid.'},
+{n:'Heart',t:'g',m:'l',p:{r:RED},a:['.r.r.','rrrrr','rrrrr','.rrr.','..r..'],i:'One more. Take your time!'},
+{n:'Boat',t:'g',m:'l',p:{y:YEL,b:BLU},a:['..y..','.yyy.','yyyyy','..b..','bbbbb'],i:'Two colours now. Pick a colour first, then tap its cells.'},
+{n:'House',t:'g',m:'l',p:{r:RED,y:YEL,b:BRN},a:['..rr..','.rrrr.','rrrrrr','.yyyy.','.ybby.','.ybby.'],i:'Three colours. Same rule: pick a colour, tap its cells.'},
+{n:'Rocket',t:'g',m:'r',p:{r:RED},a:['..rr..','.rrrr.','.rrrr.','.rrrr.','rrrrrr','.r..r.'],i:'A short-cut! “Row 2 · B–E” means B2, C2, D2 and E2.'},
+{n:'Ice cream',t:'g',m:'r',p:{p:PNK,b:BRN},a:['..ppp..','.ppppp.','ppppppp','.bbbbb.','..bbb..','...b...','...b...'],i:'Short-cuts again, with two colours.'},
+{n:'Mushroom',t:'g',m:'r',p:{r:RED,y:YEL,b:BRN},a:['..rrrr..','.rryyrr.','rrrrrrrr','rryyrrrr','..bbbb..','..bbbb..','..bbbb..','..bbbb..'],i:'Short-cuts with three colours, on an 8 by 8 grid.'},
+{n:'Word',t:'g',ln:1,m:'c',p:{b:BLU},a:['b.b.bbb','b.b..b.','bbb..b.','b.b..b.','b.b.bbb'],w:'It says HI! 👋',i:'Draw lines! “Column A · 1–5” is a line going down: A1, A2, A3, A4, A5. “Row 3 · A–C” is a line going across: A3, B3, C3. What does it say?'},
+{n:'GO',t:'g',ln:1,m:'r',p:{b:BLU},a:['bbb.bbb','b...b.b','b.b.b.b','b.b.b.b','bbb.bbb'],w:'It says GO!',i:'More lines! Down lines say “Column”. Across lines say “Row”. What does it say?'},
+{n:'BIT',t:'g',ln:1,m:'r',p:{b:BLU},a:['bb..bbb.bbb','b.b..b...b.','bb...b...b.','b.b..b...b.','bb..bbb..b.'],w:'It says BIT! A bit is one tiny 0 or 1 inside a computer.',i:'Lines and dots. A dot is just its name, like C2. What does it say?'},
+{n:'BUG',t:'g',ln:1,m:'r',p:{g:GRN},a:['gg..g.g.ggg','g.g.g.g.g..','gg..g.g.g.g','g.g.g.g.g.g','gg..ggg.ggg'],w:'It says BUG! A bug is a mistake in a computer program.',i:'Another word. Draw each line in the list. What does it say?'},
+{n:'RED',t:'g',ln:1,m:'r',p:{r:RED},a:['rr..rrr.rr.','r.r.r...r.r','rr..rr..r.r','r.r.r...r.r','r.r.rrr.rr.'],w:'It says RED, in red!',i:'This word is drawn in the colour it names. What does it say?'},
+{n:'101',t:'g',ln:1,m:'c',h:5,p:{b:BLU},a:['bb.bbbb.bb','bb.b..b.bb','bb.b..b.bb','bb.b..b.bb','bb.bbbb.bb'],w:'It shows 101. In binary, 101 means 5!',i:'The list shows the left side only. The right side matches, like a mirror. A bar is 1 and a ring is 0. What does it show?'},
+{n:'Gem',t:'g',m:'r',h:3,p:{b:BLU},a:sym(['..b','.bb','bbb','bbb','.bb','..b']),i:'The list shows the left side only. The picture is the same on both sides, like a mirror. Fill the right side too.'},
+{n:'Butterfly',t:'g',m:'r',h:4,p:{p:PNK,y:YEL,o:ORA},a:sym(['pp..','pppy','ppoy','pppy','pp.y','p..y']),i:'Mirror again: two sides, three colours.'},
+{n:'Owl',t:'g',m:'r',h:4,p:{b:BRN,y:YEL,o:ORA},a:sym(['b..b','bbbb','byyb','byyb','bbbo','bbbb','bbyy','..bb']),i:'Another mirror picture. Fill the left side from the list, then the right side.'},
+{n:'Castle',t:'g',m:'r',h:5,p:{g:GRY,y:YEL,b:BRN},a:sym(['g.g.g','ggggg','gyggy','ggggg','gyggy','ggggg','gyggg','ggggg','ggggb','ggggb']),i:'A big mirror picture. The left side is in the list, the right side is yours.'},
+{n:'LOOP',t:'g',ln:1,m:'r',rp:{c:4,w:3,o:4},gh:1,p:{b:BLU},a:['b...bbb.bbb.bbb','b...b.b.b.b.b.b','b...b.b.b.b.bbb','b...b.b.b.b.b..','bbb.bbb.bbb.b..'],w:'It says LOOP! A loop means doing the same thing again.',i:'This word has a loop! The list shows the blue block once. Fill it, then do it again in the orange block.'},
+{n:'PAPA',t:'g',ln:1,m:'r',rp:{c:0,w:7,o:8},p:{b:PNK},a:['bbb..b..bbb..b.','b.b.b.b.b.b.b.b','bbb.bbb.bbb.bbb','b...b.b.b...b.b','b...b.b.b...b.b'],w:'It says PAPA! You did PA two times. That is a loop.',i:'Another loop! The list shows PA, the blue block, once. The whole word is that block done two times.'},
+{n:'Sun',t:'r',m:'l',p:{y:YEL,o:ORA},a:['yyyyyyyy','o.o.o.o.'],i:'A round grid! Each cell has a ring (the number) and a sector (the letter around the edge). Tap the cells in the list.'},
+{n:'Flower',t:'r',m:'r',p:{y:YEL,p:PNK,g:GRN},a:['yyyyyyyy','pppppppp','pgpgpgpg'],i:'Short-cuts on a round grid: “Ring 2 · A–H” means every sector in ring 2.'},
+{n:'Daisy',t:'r',m:'r',p:{y:YEL,p:PNK,b:BLU},a:[rep('y',12),rep('p',12),rep('pb',12)],i:'A round grid with 12 sectors, so the letters go up to L. Short-cuts work just the same.'},
+{n:'Pinwheel',t:'r',m:'r',k:2,p:{r:RED,o:ORA,y:YEL,b:BLU},a:['rrrrrrrr','oyoyoyoy','yoyoyoyo','bybybyby'],i:'The list shows sectors A and B only. The wheel repeats every two sectors. Keep it going all the way round.'},
+{n:'Mandala',t:'r',m:'r',k:3,p:{r:RED,o:ORA,y:YEL,b:BLU},a:[rep('r',12),rep('oyy',12),rep('yoo',12),rep('bby',12)],i:'A mandala with 12 sectors. The list shows A to C. The pattern repeats every three sectors.'},
+{n:'Big mandala',t:'r',m:'r',k:4,p:{r:RED,o:ORA,y:YEL,b:BLU},a:[rep('r',16),rep('ooyy',16),rep('bbyy',16),rep('yobo',16),rep('rbrb',16)],i:'A big mandala: 16 sectors. The list shows A to D. The pattern repeats every four sectors.'},
+{n:'Jewels',t:'g',m:'r',rp:{c:0,w:9,o:9,n:3},cut:13,p:{b:BLU,r:RED},a:tile(symo(['....b','...bb','..bb.','.bb.r','bb.rr','.bb.r','..bb.','...bb','....b']),3),w:'A string of jewels!',i:'Another pattern, with a second colour. The list shows one jewel and half of the next. Keep it going.'},
+{n:'Rainbow',t:'g',m:'r',rp:{c:0,w:11,o:11,n:3},cut:16,p:{o:ORA,y:YEL,g:GRN},a:tile(dm(5,['o','y','g']),3),w:'Rainbow diamonds!',i:'Layers of colour! The list shows one rainbow diamond and half of the next. Keep the pattern going.'},
+{n:'Wave ribbon',t:'g',m:'r',rp:{c:0,w:12,o:12,n:3},cut:18,p:{b:BLU,y:YEL,r:RED},a:tile(wv(),3),w:'A ribbon of waves!',i:'A wavy ribbon with three colours. The list shows one wave and half of the next. Keep the pattern going.'},
+{n:'Rosette chain',t:'g',m:'r',rp:{c:0,w:9,o:9,n:3},cut:13,p:{t:TEAL,y:YEL,r:RED},a:tile(ro(),3),w:'A chain of rosettes!',i:'Little rosettes joined by a stem. The list shows one rosette and half of the next. Keep the pattern going.'}
+];
+S.forEach(s=>{s.T=s.a;if(s.rp)s.rp.n=s.rp.n||2});
+function wedge(cx,cy,r1,r2,j,n){const a=j*2*Math.PI/n,b=(j+1)*2*Math.PI/n,p=(r,x)=>(cx+r*Math.sin(x)).toFixed(1)+' '+(cy-r*Math.cos(x)).toFixed(1);
+ return`M${p(r2,a)}A${r2} ${r2} 0 0 1 ${p(r2,b)}`+(r1?`L${p(r1,b)}A${r1} ${r1} 0 0 0 ${p(r1,a)}Z`:`L${cx} ${cy}Z`)}
+function thumb(s,done){if(!done)return'<span style="font-size:2rem">❓</span>';
+ if(s.t=='g')return`<svg width="64" height="64" viewBox="0 0 ${s.T[0].length} ${s.T.length}">`+s.T.map((w,r)=>[...w].map((ch,c)=>ch=='.'?'':`<rect x="${c}" y="${r}" width="1.02" height="1.02" fill="${s.p[ch][1]}"/>`).join('')).join('')+'</svg>';
+ const m=s.T.length;return'<svg width="64" height="64" viewBox="0 0 64 64">'+s.T.map((w,r)=>[...w].map((ch,c)=>ch=='.'?'':`<path d="${wedge(32,32,r*30/m,(r+1)*30/m,c,w.length)}" fill="${s.p[ch][1]}"/>`).join('')).join('')+'</svg>'}
+const GID='painter';
+// each picture's sticker, in order
+const EMO=['🌳','⭐','❤️','⛵','🏠','🚀','🍦','🍄','👋','🚦','💾','🐛','🟥','🔢','💎','🦋','🦉','🏰','🔁','👨‍👧','☀️','🌸','🌼','🎡','🪷','🌺','📿','🌈','🌊','🏵️'];
+Lab.setupGame({id:GID,demo:'painter',caption:'Pick a colour, then tap each box in the list.',stickers:EMO});
+const $=i=>document.getElementById(i),el=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e};
+const g0=Lab.game(GID),done=g0.done||(g0.done=[]);
+// pictures finished in the old stand-alone version count too
+try{JSON.parse(localStorage.getItem('sp-done-v9')||'[]').forEach(i=>{if(!done.includes(i))done.push(i)});Lab.save()}catch(e){}
+let lv=Math.min(S.length-1,g0.level||0),P=null,area={w:300,h:300};
+
+// ---------- one picture ----------
+function go(i){lv=i;const s=S[i],R=s.t=='r';
+  P={s,R,filled:{},els:{},H:{},chipEls:[],sel:Object.keys(s.p)[0],again:0,won:0,zones:[]};
+  Lab.setLevel(GID,i);Lab.hideWin();Lab.puzzleStart(GID);
+  $('lv').textContent='Picture '+(i+1)+' of '+S.length+(done.includes(i)?' · '+s.n:'');
+  $('prev').disabled=i==0;$('next').disabled=i==S.length-1;
+  $('ins').textContent=s.i;Lab.msg('');
+  buildList();buildBoard();buildPalette();size();upd()}
+// the colour list: every box (or short-cut) to paint, by colour (built the same way as the original)
+function buildList(){const{s,R}=P;
+  const mk0=(a,dc,dr)=>{const o=[];a.forEach((w,r)=>[...w].forEach((ch,c)=>{if(ch!='.')o.push({r,c,ch,id:(r+dr)+'-'+(c+dc)})}));return o};
+  const[sc,sr]=s.sh||[0,0],src=mk0(s.a,sc,sr);P.cells=mk0(s.T,0,0);
+  const shown=x=>(s.cut!=null?x.c<s.cut:!(s.rp&&x.c>=s.rp.c+s.rp.o&&x.c<s.rp.c+(s.rp.n-1)*s.rp.o+s.rp.w))&&(R?(s.k?x.c<s.k:true):(s.h?x.c<s.h:true));
+  const chips={};Object.keys(s.p).forEach(k=>chips[k]=[]);
+  if(s.ln)Object.keys(s.p).forEach(k=>{const pts=src.filter(x=>x.ch==k&&shown(x)),has=(r,c)=>pts.some(x=>x.r==r&&x.c==c),segs=[];
+    const NR=Math.max(...pts.map(x=>x.r))+1,NC=Math.max(...pts.map(x=>x.c))+1;
+    for(let r=0;r<NR;r++)for(let c=0;c<NC;c++){
+      if(has(r,c)&&!has(r,c-1)){let e=c;while(has(r,e+1))e++;if(e>c)segs.push({t:`Row ${r+1} · ${L[c]}–${L[e]}`,c,r,ids:Array.from({length:e-c+1},(_,q)=>r+'-'+(c+q))})}
+      if(has(r,c)&&!has(r-1,c)){let e=r;while(has(e+1,c))e++;if(e>r)segs.push({t:`Column ${L[c]} · ${r+1}–${e+1}`,c,r,ids:Array.from({length:e-r+1},(_,q)=>(r+q)+'-'+c)})}}
+    const left=new Set(pts.map(x=>x.id)),out=[];
+    while(left.size){let best=null,bn=0;for(const g of segs){const n=g.ids.filter(i=>left.has(i)).length;if(n>bn||(n==bn&&n>0&&g.ids.length>best.ids.length)){bn=n;best=g}}
+      if(!best)break;out.push(best);best.ids.forEach(i=>left.delete(i))}
+    pts.filter(x=>left.has(x.id)).forEach(x=>out.push({t:L[x.c]+(x.r+1),c:x.c,r:x.r,ids:[x.id]}));
+    out.sort((a,b)=>a.c-b.c||a.r-b.r).forEach(g=>chips[k].push({t:g.t,ids:g.ids}))});
+  else if(s.m=='l')src.filter(shown).forEach(x=>chips[x.ch].push({t:R?`Ring ${x.r+1} · ${L[x.c]}`:L[x.c]+(x.r+1),ids:[x.id]}));
+  else{const col=s.m=='c';Object.keys(s.p).forEach(k=>{const N=Math.max(...src.map(x=>col?x.c:x.r))+1;for(let g=0;g<N;g++){const cs=src.filter(x=>x.ch==k&&(col?x.c:x.r)==g&&shown(x));if(!cs.length)continue;
+    const ix=cs.map(x=>col?x.r:x.c),f=v=>col?v+1:L[v],parts=[];let a=0;
+    while(a<ix.length){let b=a;while(b+1<ix.length&&ix[b+1]==ix[b]+1)b++;parts.push(b-a>=2?f(ix[a])+'–'+f(ix[b]):ix.slice(a,b+1).map(f).join(', '));a=b+1}
+    chips[k].push({t:(col?'Column ':R?'Ring ':'Row ')+(col?L[g]:g+1)+' · '+parts.join(', '),ids:cs.map(x=>x.id)})}})}
+  const list=$('list');list.innerHTML='';P.lb=null;
+  if(s.rp){P.lb=el('div','loop','🔁 <b>Loop:</b> the <b class="b1">blue</b> block is done again in the <b class="b2">orange</b> block'+(s.rp.n>2?'s':'')+'.');list.append(P.lb)}
+  Object.keys(s.p).forEach(k=>{const row=el('div','row','<span class="dot" style="background:'+s.p[k][1]+'"></span>'),b=el('div','');b.append(el('b','',s.p[k][0]+': '));
+    chips[k].forEach(ch=>{const c=el('span','cp',ch.t);P.chipEls.push([c,ch.ids,k]);b.append(c)});row.append(b);list.append(row)})}
+// the board: a rows/columns grid, or a round ring/sector grid
+function buildBoard(){const{s,R,els,H}=P,bd=$('bd');bd.innerHTML='';bd.style.position='relative';
+  const rpc=c=>{if(!s.rp||c<s.rp.c)return'';const k=Math.floor((c-s.rp.c)/s.rp.o);return k<s.rp.n&&(c-s.rp.c)%s.rp.o<s.rp.w?(k?' rp2':' rp1'):''};
+  if(!R){const n=s.T[0].length,m=s.T.length,g=el('div','');g.id='g';g.style.gridTemplateColumns='26px repeat('+n+',var(--s))';
+    g.append(el('i'));for(let c=0;c<n;c++){const h=el('div','lab ch'+rpc(c),L[c]);H['c'+c]=h;g.append(h)}
+    for(let r=0;r<m;r++){const h=el('div','lab',r+1);H['r'+r]=h;g.append(h);
+      for(let c=0;c<n;c++){const e=el('div','cell'+(s.h&&c==s.h-1?' mid':'')+(s.rp&&c>s.rp.c&&(c-s.rp.c)%s.rp.o==0&&(c-s.rp.c)/s.rp.o<s.rp.n?' rpd':''));
+        e.dataset.id=r+'-'+c;e.setAttribute('aria-label',L[c]+(r+1));els[r+'-'+c]=e;g.append(e)}}
+    bd.append(g);
+    // loop pictures: a dotted frame round the block in the list (blue) and each block it repeats in (orange)
+    if(s.rp)P.zones=Array.from({length:s.rp.n},(_,k)=>[s.rp.c+k*s.rp.o,k?'#d9770f':'#2a6fd6']).map(([c0,col])=>{const z=el('div','zone');z.style.borderColor=col;bd.append(z);return[z,c0]})}
+  else{const n=s.T[0].length,m=s.T.length,NS='http://www.w3.org/2000/svg',cx=210,cy=170,R0=28,RO=140,th=(RO-R0)/m;
+    bd.innerHTML='<svg viewBox="0 0 380 340"></svg>';const v=bd.firstChild;
+    const mk=(t,at)=>{const e=document.createElementNS(NS,t);for(const k in at)e.setAttribute(k,at[k]);v.append(e);return e};
+    for(let r=0;r<m;r++)for(let c=0;c<n;c++){const e=mk('path',{d:wedge(cx,cy,R0+r*th,R0+(r+1)*th,c,n),class:'w',stroke:'#fff','stroke-width':1.5});e.dataset.id=r+'-'+c;els[r+'-'+c]=e}
+    for(let c=0;c<n;c++){const a=(c+.5)*2*Math.PI/n,t=mk('text',{x:cx+(RO+16)*Math.sin(a),y:cy-(RO+16)*Math.cos(a)+5,'text-anchor':'middle',class:'rl'});t.textContent=L[c];H['c'+c]=t}
+    for(let r=0;r<m;r++){const y=cy-R0-(r+.5)*th;mk('circle',{cx,cy:y,r:8.5,fill:'#fff',stroke:'#b9d3ca','pointer-events':'none'});const t=mk('text',{x:cx,y:y+4,'text-anchor':'middle',class:'rl rn','pointer-events':'none'});t.textContent=r+1;H['r'+r]=t}}}
+function buildPalette(){const{s}=P,pal=$('pal');pal.innerHTML='';
+  const pick=(k,b)=>{P.sel=k;pal.querySelectorAll('.sw').forEach(x=>x.classList.remove('sel'));b.classList.add('sel')};
+  Object.keys(s.p).forEach(k=>{const b=el('button','sw'+(k==P.sel?' sel':''));b.style.background=s.p[k][1];b.setAttribute('aria-label',s.p[k][0]);b.onclick=()=>pick(k,b);pal.append(b)});
+  const er=el('button','sw er','🧽');er.setAttribute('aria-label','Eraser');er.onclick=()=>pick('erase',er);pal.append(er)}
+// fit the board to the space: boxes as big as fit (up to 64px), never smaller than 22px (wide pictures then scroll)
+function size(){if(!P)return;const{s,R}=P,bd=$('bd'),scr=$('scr');
+  if(R){const v=bd.firstChild,w=Math.max(200,Math.min(area.w-20,(area.h-20)*380/340));v.style.width=w+'px';v.style.height=w*340/380+'px'}
+  else{const n=s.T[0].length,m=s.T.length,v=Math.floor(Math.min((area.w-20-26)/n,(area.h-20-22)/m));$('g').style.setProperty('--s',Math.max(22,Math.min(64,v))+'px');place()}
+  // a board too big for the screen scrolls; then a finger drag scrolls and taps paint
+  bd.style.touchAction=scr.scrollWidth>scr.clientWidth+2||scr.scrollHeight>scr.clientHeight+2?'pan-x pan-y':'none'}
+function place(){const{s,H}=P;P.zones.forEach(([z,c0])=>{const a=H['c'+c0],b=H['c'+Math.min(c0+s.rp.w-1,s.T[0].length-1)],l=H['r'+(s.T.length-1)];
+  z.style.left=(a.offsetLeft)+'px';z.style.top=(a.offsetTop)+'px';z.style.width=(b.offsetLeft+b.offsetWidth-a.offsetLeft)+'px';z.style.height=(l.offsetTop+l.offsetHeight-a.offsetTop)+'px'})}
+
+// ---------- painting: tap a box, or drag across boxes ----------
+function setCell(id){const{s,R,els,filled}=P,e=els[id],v=P.sel=='erase'?null:P.sel;if((filled[id]||null)===v)return;
+  if(v)filled[id]=v;else delete filled[id];
+  const col=v?s.p[v][1]:'';if(R)e.style.fill=col;else{e.style.background=col;e.style.outline='';if(v&&!Lab.reduced()){e.classList.remove('pop');void e.offsetWidth;e.classList.add('pop')}}
+  Lab.sfx(v?'place':'undo');upd()}
+let drag=0;
+const hit=e=>{if(!P||P.won)return;const q=document.elementFromPoint(e.clientX,e.clientY),t=q&&q.closest?q.closest('[data-id]'):null;if(t&&P.els[t.dataset.id]===t)setCell(t.dataset.id)};
+$('bd').onpointerdown=e=>{drag=1;hit(e)};$('bd').onpointermove=e=>{if(drag)hit(e)};
+addEventListener('pointerup',()=>drag=0);addEventListener('pointercancel',()=>drag=0);
+function upd(){const{s,cells,filled,chipEls}=P;let newly=0;
+  chipEls.forEach(([e,ids,k])=>{const d=ids.every(x=>filled[x]==k);if(d&&!e.classList.contains('done'))newly++;e.classList.toggle('done',d)});
+  if(newly&&Object.keys(filled).length)Lab.sfx('good');
+  const ok=x=>filled[x.id]==x.ch;
+  // loop pictures: once the blue block is done, point to the orange block(s)
+  if(s.rp&&!P.again&&cells.filter(x=>x.c>=s.rp.c&&x.c<s.rp.c+s.rp.w).every(ok)){P.again=1;
+    P.lb.innerHTML='🔁 <b>Again!</b> Do the same in the <b class="b2">orange</b> '+(s.rp.n>2?'blocks':'block')+'.';
+    document.querySelectorAll('#g .rp2').forEach(e=>e.classList.add('pulse'));
+    if(s.gh)cells.filter(x=>x.c-s.rp.c>=s.rp.o&&(x.c-s.rp.c)%s.rp.o<s.rp.w).forEach(x=>{const e=P.els[x.id];if(!filled[x.id]){e.style.outline='3px dashed '+s.p[x.ch][1];e.style.outlineOffset='-5px'}})}
+  const good=cells.filter(ok).length;$('barI').style.width=good/cells.length*100+'%';
+  if(good==cells.length&&Object.keys(filled).length==cells.length)win()}
+function win(){if(P.won)return;P.won=1;const i=lv,s=P.s;if(!done.includes(i)){done.push(i);Lab.save()}
+  $('lv').textContent='Picture '+(i+1)+' of '+S.length+' · '+s.n;Lab.msg('🎉 '+s.n+'!');
+  // a moment to see the finished picture before the card comes up
+  setTimeout(()=>Lab.win({game:GID,hero:EMO[i],sticker:EMO[i],title:s.n+'!',lesson:s.w||'You found the secret picture.',
+    next:i<S.length-1?()=>go(i+1):null,nextLabel:'Next picture',again:()=>go(i),againLabel:'Paint again'}),1200)}
+
+// ---------- buttons ----------
+// hint: point to the next thing in the list that isn't painted yet, and its boxes
+$('hint').onclick=()=>{if(!P||P.won)return;const nx=P.chipEls.find(([e])=>!e.classList.contains('done'));if(!nx)return;
+  const[e,ids,k]=nx;Lab.hintUsed();Lab.sfx('hint');
+  const b=[...$('pal').children].find(x=>x.getAttribute('aria-label')==P.s.p[k][0]);if(b)b.click();
+  e.classList.add('hint');e.scrollIntoView({block:'nearest'});ids.forEach(id=>P.els[id].classList.add('hint'));
+  Lab.msg('💡 Paint '+e.textContent+' '+P.s.p[k][0].toLowerCase()+'.');
+  setTimeout(()=>{e.classList.remove('hint');ids.forEach(id=>P.els[id]&&P.els[id].classList.remove('hint'))},3200)};
+$('reset').onclick=()=>{if(!P||P.won)return;go(lv)};
+$('prev').onclick=()=>go(Math.max(0,lv-1));
+$('next').onclick=()=>go(Math.min(S.length-1,lv+1));
+// the gallery: every picture, finished ones shown, the rest a mystery
+$('pics').onclick=()=>{$('galG').innerHTML='';S.forEach((s,i)=>{const d=done.includes(i),b=el('button',i==lv?'now':'','<div class="thumb">'+thumb(s,d)+'</div>'+(i+1)+'. '+(d?s.n:'Mystery'));
+    b.onclick=()=>{$('gal').classList.remove('on');go(i)};$('galG').append(b)});$('gal').classList.add('on')};
+$('galX').onclick=()=>$('gal').classList.remove('on');
+$('gal').onclick=e=>{if(e.target==$('gal'))$('gal').classList.remove('on')};
+Lab.fit($('play'),(w,h)=>{area={w,h};size()});
+go(lv);
+</script>
+</body></html>

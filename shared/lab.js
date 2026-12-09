@@ -136,6 +136,14 @@
       box(0,34,'0','z',34,40)+box(0,78,'1','ok',34,40)+
       X.map(x=>box(x,34,'<span class="x">✖</span>','',40,40,cell)).join('')+X.map(x=>box(x,78,'','',40,40,cell)).join('')+
       '<div class="rov" style="width:40px;height:40px;border-radius:10px;background:rgba(143,195,230,.3)">'+(g.art?g.art():'🤖')+'</div>'+FIN+'</div>'},
+    // Pixel Painter: a 3×2 grid with letters across and numbers down; the finger picks red, then taps B2 from the list
+    painter:()=>{const box=(x,y,t,cls,w,h,bg)=>'<div class="'+cls+'" '+at(x,y,'width:'+w+'px;height:'+h+'px;display:flex;align-items:center;justify-content:center;font:800 16px var(--font);'+bg)+'>'+t+'</div>';
+      const cell='background:var(--raised);border:1px solid var(--line)',lab='color:var(--text-soft)';
+      return '<div class="demo d-pp" aria-hidden="true">'+
+      ['A','B','C'].map((t,i)=>box(26+i*40,0,t,'',40,20,lab)).join('')+box(4,22,'1','',20,40,lab)+box(4,62,'2','',20,40,lab)+
+      [0,1,2].map(i=>box(26+i*40,22,'','',40,40,cell)+box(26+i*40,62,'',i==1?'c':'',40,40,cell)).join('')+
+      box(160,24,'','sw',38,38,'border-radius:50%;background:#e0566a;border:3px solid var(--raised)')+
+      box(156,76,'B2','cp',52,28,'border-radius:10px;background:var(--raised);border:1px solid var(--line);color:var(--text)')+FIN+'</div>'},
     trails:()=>{const P=[[40,35],[120,35],[200,35],[200,110],[120,110],[40,110]],C=['#5BBF9F','#6FB0DE','#A38FDB','#EC92B8','#F2A766'];
       return '<div class="demo d-st" aria-hidden="true"><svg width="240" height="150" viewBox="0 0 240 150">'+
       P.map(([x,y])=>'<rect x="'+(x-28)+'" y="'+(y-28)+'" width="56" height="56" rx="12" fill="var(--panel)"/>').join('')+

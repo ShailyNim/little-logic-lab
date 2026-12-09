@@ -10,7 +10,7 @@
   --apricot:#F5B97F;   --on-apricot:#4A2600;
   --mint:#7CCDB3;      --on-mint:#0E3A30;
   /* light tints of the six game colours, for backgrounds inside a game (groups, lit bulbs, numbers) */
-  --sun-t:#FBEFC8; --sky-t:#DDEEF9; --pink-t:#FBE1EC; --lavender-t:#ECE6F8; --mint-t:#DAF2E8; --apricot-t:#FCEAD7;
+  --sun-t:#FBEFC8; --sky-t:#DDEEF9; --pink-t:#FBE1EC; --lavender-t:#ECE6F8; --mint-t:#DAF2E8; --apricot-t:#FCEAD7; --lime-t:#EAF4D9;
   --given:#9A6B10;    /* locked / given numbers and rings: deep gold that reads on light cells */
   --good:var(--mint); --nudge:#D9706F; --star:var(--sun);
   --r-cell:14px; --r-panel:18px; --r-card:24px; --r-pill:999px;
@@ -152,6 +152,15 @@ button{font-family:inherit}
 @keyframes lr-rov{0%{opacity:0;transform:translate(196px,78px)}5%,36%{opacity:1;transform:translate(196px,78px)}58%,94%{opacity:1;transform:translate(84px,78px)}99%,100%{opacity:0;transform:translate(84px,78px)}}
 @keyframes lr-fin{0%,4%{opacity:0;transform:translate(20px,80px)}10%{opacity:1;transform:translate(6px,48px)}14%{transform:translate(6px,48px) scale(.85)}18%{transform:translate(6px,48px)}32%{transform:translate(204px,92px)}36%{transform:translate(204px,92px) scale(.85)}58%{transform:translate(92px,92px) scale(.85)}62%{opacity:1;transform:translate(92px,92px)}72%,100%{opacity:0;transform:translate(130px,130px)}}
 @keyframes lr-ok{0%,58%,100%{background:transparent;color:var(--text)}61%,94%{background:var(--mint);color:var(--on-mint)}}
+/* Pixel Painter (5 s): the finger taps the red swatch, then box B2; the box turns red and B2 in the list is crossed off */
+.d-pp .sw{animation:pp-sw 5s infinite}
+.d-pp .c{animation:pp-c 5s infinite}
+.d-pp .cp{animation:pp-cp 5s infinite}
+.d-pp .fin{animation:pp-fin 5s infinite}
+@keyframes pp-sw{0%,16%,100%{box-shadow:0 0 0 2px var(--line)}19%,94%{box-shadow:0 0 0 4px var(--ring)}}
+@keyframes pp-c{0%,46%,100%{background:var(--raised)}49%,94%{background:#e0566a}}
+@keyframes pp-cp{0%,50%,100%{opacity:1;text-decoration:none}54%,94%{opacity:.45;text-decoration:line-through}}
+@keyframes pp-fin{0%,4%{opacity:0;transform:translate(190px,120px)}11%{opacity:1;transform:translate(168px,40px)}15%{transform:translate(168px,40px) scale(.85)}19%{transform:translate(168px,40px)}42%{transform:translate(58px,80px)}46%{transform:translate(58px,80px) scale(.85)}50%{opacity:1;transform:translate(58px,80px)}62%,100%{opacity:0;transform:translate(110px,130px)}}
 /* Star Trails: the rocket visits every dot once, leaving a colourful trail (5 s) */
 .d-st .rk{font-size:26px;line-height:1;animation:st-rk 5s infinite}
 .d-st line{stroke-width:16;stroke-dasharray:1;stroke-dashoffset:1}

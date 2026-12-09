@@ -11,6 +11,7 @@ Calm, colourful logic puzzles for children aged 5 to 8. No timers to beat, no li
 | Number Chips | Fill boxes so groups add up (or differ) by their number, with no repeats in a row or column |
 | Sudoku | Each number once in every row and column (and box, on 4×4) |
 | Star Trails | Slide the rocket through every dot exactly once |
+| Pixel Painter | Find each box from the list (column letter, row number; rings and sectors on round grids) and paint it to reveal a picture. 30 pictures: short-cuts, words, mirrors, loops and patterns |
 | Marble Run | Coming soon |
 
 ## How it's built
