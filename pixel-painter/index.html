@@ -25,6 +25,24 @@ body{--accent:var(--lime);--on-accent:var(--on-lime)}
 @media (min-width:700px) and (min-aspect-ratio:1/1){.screen{max-width:1100px}.pp{flex-direction:row}.side{width:280px}.side .list{flex:1;max-height:none}}
 /* phones: thinner edges so the picture gets the width */
 @media (max-width:600px){.screen{padding-left:6px;padding-right:6px}.board.tight{padding:3px}.pp{gap:6px}}
+/* upright screens: the picture fills the first screen, with one colour strip under it.
+   The instructions, the whole colour list and the buttons come next, a scroll down. */
+@media (max-aspect-ratio:1/1){
+  .screen{height:auto;min-height:100dvh;overflow:visible;gap:6px;padding-left:4px;padding-right:4px}
+  .pp,.side{display:contents}
+  .hdr{order:1;min-height:40px;gap:6px}.hdr h1{font-size:15px}.hdr .lvl{font-size:11px}
+  .hdr .home-btn{height:38px;font-size:14px;padding:0 9px 0 7px}.hdr .home-btn span{font-size:18px}.hdr .round.small{width:36px;height:36px;font-size:16px}
+  .pp .play{order:2;flex:none;height:calc(100dvh - 186px);min-height:0}
+  .bar{order:3;height:6px}
+  .pal{order:4;gap:8px;flex-wrap:nowrap}.sw{width:38px;height:38px;border-width:3px}
+  .side .now{order:5;display:flex;align-items:center;gap:4px;overflow-x:auto;white-space:nowrap;min-height:32px;font-size:13px;font-weight:700;padding:0 4px;scrollbar-width:none}
+  .now .cp{flex:none}.now .dot{width:14px;height:14px;border-radius:50%;flex:none}
+  .msg.msg{order:6;font-size:13px;line-height:18px;min-height:18px}
+  .instr.instr{order:7;margin-top:8px;padding:10px 12px;background:var(--panel);border-radius:var(--r-panel);text-align:left}
+  .side .list{order:8;max-height:none;overflow:visible}
+  .btns{order:9;margin-top:4px}.btns .btn{height:42px;min-width:42px;font-size:15px}
+  #stk{order:10;text-align:center}
+}
 /* a phone held sideways: the picture fills the left, everything else sits in a column on the right */
 @media (min-aspect-ratio:5/4) and (max-height:560px){
   .screen{max-width:none;display:grid;grid-template-columns:minmax(0,1fr) 250px;grid-template-rows:auto auto auto minmax(0,1fr) auto auto auto;column-gap:10px;row-gap:5px;
@@ -70,8 +88,9 @@ body{--accent:var(--lime);--on-accent:var(--on-lime)}
 .list{background:var(--panel);border-radius:var(--r-panel);padding:6px 8px;overflow:auto;max-height:19vh;font-size:13px;font-weight:700}
 .list .row{display:flex;gap:8px;margin:4px 0;align-items:flex-start}
 .list .dot{width:18px;height:18px;border-radius:50%;flex:none;margin-top:3px}
-.list .cp{cursor:pointer;display:inline-block;background:var(--raised);border-radius:10px;padding:1px 7px;margin:2px 3px 2px 0;border:1px solid var(--line)}
-.list .cp.done{opacity:.4;text-decoration:line-through}
+.now{display:none}
+.now .cp,.list .cp{cursor:pointer;display:inline-block;background:var(--raised);border-radius:10px;padding:1px 7px;margin:2px 3px 2px 0;border:1px solid var(--line)}
+.now .cp.done,.list .cp.done{opacity:.4;text-decoration:line-through}
 .list .cp.hint{box-shadow:0 0 0 3px var(--ring)}
 .loop{background:var(--sun-t);border-radius:12px;padding:6px 10px;margin:2px 0 6px;font-weight:700}.b1{color:#2a6fd6}.b2{color:#C2650A}
 .bar{height:8px;border-radius:6px;background:var(--panel);overflow:hidden;flex:none}.bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}
@@ -106,7 +125,7 @@ body{--accent:var(--lime);--on-accent:var(--on-lime)}
   <p class="instr" id="ins"></p>
   <div class="pp">
     <div class="play" id="play"><div class="scr" id="scr"><div class="board tight" id="bd"></div></div><button class="zoom" id="zoom"></button></div>
-    <div class="side"><div class="pal" id="pal"></div><div class="list" id="list"></div></div>
+    <div class="side"><div class="pal" id="pal"></div><div class="now" id="now" aria-label="Boxes for this colour"></div><div class="list" id="list"></div></div>
   </div>
   <div class="bar"><i id="barI"></i></div>
   <div class="msg" id="msg" aria-live="polite"></div>
@@ -184,12 +203,13 @@ const $=i=>document.getElementById(i),el=(t,c,h)=>{const e=document.createElemen
 const g0=Lab.game(GID),done=g0.done||(g0.done=[]);
 // pictures finished in the old stand-alone version count too
 try{JSON.parse(localStorage.getItem('sp-done-v9')||'[]').forEach(i=>{if(!done.includes(i))done.push(i)});Lab.save()}catch(e){}
-let lv=Math.min(S.length-1,g0.level||0),P=null,area={w:300,h:300};
+let lv=Math.min(S.length-1,g0.level||0),P=null,area0={w:300,h:300};
 
+const PORT='(max-aspect-ratio:1/1)';
 const SIDE='(min-aspect-ratio:5/4) and (max-height:560px)';   // short, wide screens (a phone held sideways) get the side-by-side layout
 // ---------- one picture ----------
 function go(i){lv=i;const s=S[i],R=s.t=='r';
-  P={s,R,all:0,big:0,tipped:0,filled:{},els:{},H:{},chipEls:[],sel:Object.keys(s.p)[0],again:0,won:0,zones:[]};
+  P={s,R,all:0,big:0,tipped:0,fresh:1,filled:{},els:{},H:{},chipEls:[],sel:Object.keys(s.p)[0],again:0,won:0,zones:[]};
   Lab.setLevel(GID,i);Lab.hideWin();Lab.puzzleStart(GID);
   $('lv').textContent='Picture '+(i+1)+' of '+S.length+(done.includes(i)?' · '+s.n:'');
   $('prev').disabled=i==0;$('next').disabled=i==S.length-1;
@@ -240,7 +260,7 @@ function buildBoard(){const{s,R,els,H}=P,bd=$('bd');bd.innerHTML='';bd.style.pos
     if(s.rp)P.zones=Array.from({length:s.rp.n},(_,k)=>[s.rp.c+k*s.rp.o,k?'#d9770f':'#2a6fd6']).map(([c0,col])=>{const z=el('div','zone');z.style.borderColor=col;bd.append(z);return[z,c0]})}
   else{const n=s.T[0].length,m=s.T.length,NS='http://www.w3.org/2000/svg',cx=170,cy=170,R0=28,RO=152,RB=169;
     // rings get thinner going out, so the inner boxes (the shortest ones) are deeper and easier to tap; the centre stays the same size
-    const wt=Array.from({length:m},(_,r)=>m<2?1:1.4-.6*r/(m-1)),tot=wt.reduce((a,b)=>a+b,0),rr=[R0];wt.forEach(w=>rr.push(rr[rr.length-1]+w/tot*(RO-R0)));
+    const wt=Array.from({length:m},(_,r)=>m<2?1:1.4-.6*r/(m-1)),tot=wt.reduce((a,b)=>a+b,0),rr=[R0];wt.forEach(w=>rr.push(rr[rr.length-1]+w/tot*(RO-R0)));P.rr=rr;
     bd.innerHTML='<svg viewBox="0 0 340 340"></svg>';const v=bd.firstChild;
     const mk=(t,at)=>{const e=document.createElementNS(NS,t);for(const k in at)e.setAttribute(k,at[k]);v.append(e);return e};
     for(let r=0;r<m;r++)for(let c=0;c<n;c++){const e=mk('path',{d:wedge(cx,cy,rr[r],rr[r+1],c,n),class:'w',stroke:'#fff','stroke-width':1.5});e.dataset.id=r+'-'+c;els[r+'-'+c]=e}
@@ -248,21 +268,33 @@ function buildBoard(){const{s,R,els,H}=P,bd=$('bd');bd.innerHTML='';bd.style.pos
     mk('circle',{cx,cy,r:(RO+RB)/2,fill:'none',class:'band','stroke-width':RB-RO,'pointer-events':'none'});
     for(let c=0;c<n;c++){const a=(c+.5)*2*Math.PI/n,lr=(RO+RB)/2,t=mk('text',{x:cx+lr*Math.sin(a),y:cy-lr*Math.cos(a)+4.5,'text-anchor':'middle',class:'rl lt','pointer-events':'none'});t.textContent=L[c];H['c'+c]=t}
     for(let r=0;r<m;r++){const y=cy-(rr[r]+rr[r+1])/2;mk('circle',{cx,cy:y,r:8.5,fill:'#fff',stroke:'#b9d3ca','pointer-events':'none'});const t=mk('text',{x:cx,y:y+4,'text-anchor':'middle',class:'rl rn','pointer-events':'none'});t.textContent=r+1;H['r'+r]=t}}}
+// the strip under the swatches: every box (or short-cut) still to paint in the chosen colour; tap one to jump to it
+function nowRow(){const n=$('now');if(!n||!P)return;n.innerHTML='';
+  if(P.sel=='erase'){n.textContent='🧽 Tap a box to clear it.';return}
+  const d=el('span','dot');d.style.background=P.s.p[P.sel][1];n.append(d);
+  P.chipEls.filter(x=>x[2]==P.sel).forEach(([e,ids,k])=>{const c=el('span','cp'+(e.classList.contains('done')?' done':''),e.textContent);c.onclick=()=>show(ids,k);n.append(c)})}
 function buildPalette(){const{s}=P,pal=$('pal');pal.innerHTML='';
-  const pick=(k,b)=>{P.sel=k;pal.querySelectorAll('.sw').forEach(x=>x.classList.remove('sel'));b.classList.add('sel')};
+  const pick=(k,b)=>{P.sel=k;pal.querySelectorAll('.sw').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');nowRow()};
   Object.keys(s.p).forEach(k=>{const b=el('button','sw'+(k==P.sel?' sel':''));b.style.background=s.p[k][1];b.setAttribute('aria-label',s.p[k][0]);b.onclick=()=>pick(k,b);pal.append(b)});
   const er=el('button','sw er','🧽');er.setAttribute('aria-label','Eraser');er.onclick=()=>pick('erase',er);pal.append(er)}
 // fit the board to the space: boxes as big as fit (up to 64px), never smaller than 20px (18px on a sideways phone); wider pictures scroll
-function size(){if(!P)return;const{s,R}=P,bd=$('bd'),scr=$('scr');
-  if(R){const v=bd.firstChild,w=Math.max(200,Math.min(area.w-8,area.h-8)-(innerWidth<600?6:10));v.style.width=v.style.height=w+'px'}
-  else{const n=s.T[0].length,m=s.T.length,v=Math.floor(Math.min((area.w-12-20)/n,(area.h-12-18)/m));const lo=matchMedia(SIDE).matches?18:20;   // sideways phones: slightly smaller boxes let 27-column pictures fit
+function size(){if(!P)return;const{s,R}=P,bd=$('bd'),scr=$('scr'),port=matchMedia(PORT).matches;
+  // upright screens: the space is the screen width and the screen height less the header and colour strip; the frame then hugs the picture
+  const area={w:area0.w,h:port?Math.max(280,innerHeight-186):area0.h};
+  if(R){const v=bd.firstChild,fit=Math.max(200,Math.min(area.w-8,area.h-8)-(innerWidth<600?6:10)),n=s.T[0].length,
+      arc=(P.rr[0]+P.rr[1])/2*2*Math.PI/n,need=matchMedia(PORT).matches?Math.min(760,Math.ceil(24/arc*340)):0;
+    P.big=need>fit+4;const w=P.big&&!P.all?need:fit;v.style.width=v.style.height=w+'px'}
+  else{const n=s.T[0].length,m=s.T.length,v=Math.floor(Math.min((area.w-12-20)/n,(area.h-12-18)/m));const lo=matchMedia(PORT).matches?26:matchMedia(SIDE).matches?18:20;   // sideways phones: slightly smaller boxes let 27-column pictures fit
     P.big=v<lo;$('g').style.setProperty('--s',(P.all?Math.max(6,v):Math.max(lo,Math.min(64,v)))+'px');place()}
   const TIP='📱 Turn your phone sideways for a bigger picture.';
-  if(P.big&&!P.tipped&&!P.won&&innerWidth<600&&innerHeight>innerWidth){P.tipped=1;Lab.msg(TIP)}
+  if(P.big&&!R&&!P.tipped&&!P.won&&innerWidth<600&&innerHeight>innerWidth){P.tipped=1;Lab.msg(TIP)}
   else if(innerWidth>innerHeight&&$('msg').textContent==TIP)Lab.msg('');
-  const z=$('zoom');z.classList.toggle('on',!R&&P.big&&!P.won);z.textContent=P.all?'🔍 Bigger':'👀 See all';
+  const z=$('zoom');z.classList.toggle('on',P.big&&!P.won);z.textContent=P.all?'🔍 Bigger':'👀 See all';
+  const pl=$('play');if(port){const ht=Math.min(area.h,bd.offsetHeight+4);if(Math.abs(pl.offsetHeight-ht)>2)pl.style.height=ht+'px'}else pl.style.height='';
   // a board too big for the screen scrolls; then a finger drag scrolls and taps paint
-  bd.style.touchAction=scr.scrollWidth>scr.clientWidth+2||scr.scrollHeight>scr.clientHeight+2?'pan-x pan-y':'none'}
+  bd.style.touchAction=scr.scrollWidth>scr.clientWidth+2||scr.scrollHeight>scr.clientHeight+2?'pan-x pan-y':'none';
+  // a new picture that scrolls starts in the middle (circles) or at the left (grids)
+  if(P.fresh){P.fresh=0;scr.scrollTo(R?(scr.scrollWidth-scr.clientWidth)/2:0,R?(scr.scrollHeight-scr.clientHeight)/2:0)}}
 function place(){const{s,H}=P;P.zones.forEach(([z,c0])=>{const a=H['c'+c0],b=H['c'+Math.min(c0+s.rp.w-1,s.T[0].length-1)],l=H['r'+(s.T.length-1)];
   z.style.left=(a.offsetLeft)+'px';z.style.top=(a.offsetTop)+'px';z.style.width=(b.offsetLeft+b.offsetWidth-a.offsetLeft)+'px';z.style.height=(l.offsetTop+l.offsetHeight-a.offsetTop)+'px'})}
 
@@ -284,7 +316,7 @@ function upd(){const{s,cells,filled,chipEls}=P;let newly=0;
     P.lb.innerHTML='🔁 <b>Again!</b> Do the same in the <b class="b2">orange</b> '+(s.rp.n>2?'blocks':'block')+'.';
     document.querySelectorAll('#g .rp2').forEach(e=>e.classList.add('pulse'));
     if(s.gh)cells.filter(x=>x.c-s.rp.c>=s.rp.o&&(x.c-s.rp.c)%s.rp.o<s.rp.w).forEach(x=>{const e=P.els[x.id];if(!filled[x.id]){e.style.outline='3px dashed '+s.p[x.ch][1];e.style.outlineOffset='-5px'}})}
-  const good=cells.filter(ok).length;$('barI').style.width=good/cells.length*100+'%';
+  nowRow();const good=cells.filter(ok).length;$('barI').style.width=good/cells.length*100+'%';
   if(good==cells.length&&Object.keys(filled).length==cells.length)win()}
 function win(){if(P.won)return;P.won=1;P.all=1;size();const i=lv,s=P.s;if(!done.includes(i))done.push(i);const wh=g0.when||(g0.when={});if(!wh[i])wh[i]=Lab.today();Lab.save();
   $('lv').textContent='Picture '+(i+1)+' of '+S.length+' · '+s.n;Lab.msg('🎉 '+s.n+'!');
@@ -332,7 +364,7 @@ addEventListener('keydown',e=>{if(!$('view').classList.contains('on'))return;if(
 // the library button sits in the header, before ❓ and 🔊
 {const b=el('button','round small','📚');b.id='libBtn';b.setAttribute('aria-label','My picture library');b.onclick=library;
   const h=document.querySelector('.hdr');h.insertBefore(b,$('helpBtn'))}
-Lab.fit($('play'),(w,h)=>{area={w,h};size()});
+Lab.fit($('play'),(w,h)=>{area0={w,h};size()});
 go(lv);
 </script>
 </body></html>
